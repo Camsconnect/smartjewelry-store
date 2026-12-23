@@ -102,8 +102,9 @@ if ($s1 === 'settings') {
     $do = $_POST['do'] ?? '';
     if ($do === 'shop') {
       $em = $in('email', 160); if ($em && !filter_var($em, FILTER_VALIDATE_EMAIL)) { flash('Check the email address.'); redirect('admin/settings'); }
+      if (($p = preg_replace('/\D/', '', $in('whatsapp'))) !== '' && (strlen($p) < 10 || $p[0] === '0')) { flash('Start the WhatsApp number with the country code, such as +263 77 123 4567.'); redirect('admin/settings'); }
       $days = array_intersect(array_map('strval', (array)($_POST['days'] ?? [])), ['1', '2', '3', '4', '5', '6', '7']); $t = fn($k, $d) => preg_match('/^\d\d:\d\d$/', $in($k)) ? $in($k) : $d;
-      foreach (['shop_name' => $in('shop_name', 60) ?: 'Smartjewelry', 'whatsapp' => $in('whatsapp', 30), 'email' => $em, 'payments' => $in('payments', 600), 'open_time' => $t('open_time', '08:00'), 'close_time' => $t('close_time', '16:00'), 'open_days' => implode(',', $days)] as $k => $v) set_setting($k, $v);
+      foreach (['shop_name' => $in('shop_name', 60) ?: 'Smartjewelry', 'whatsapp' => $in('whatsapp', 30), 'instagram' => $in('instagram', 120), 'email' => $em, 'payments' => $in('payments', 600), 'open_time' => $t('open_time', '08:00'), 'close_time' => $t('close_time', '16:00'), 'open_days' => implode(',', $days)] as $k => $v) set_setting($k, $v);
       flash('Settings saved.');
     }
     if ($do === 'confirm') { $k = $in('key'); if (in_array($k, ['shipping_confirmed', 'weights_confirmed'], true)) { set_setting($k, '1'); flash('Marked as checked.'); } redirect('admin'); }

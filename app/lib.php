@@ -87,6 +87,14 @@ function quote(array $items, int $areaId): array {
 }
 
 function wa(string $num, string $text = ''): string { return 'https://wa.me/' . preg_replace('/\D/', '', $num) . ($text !== '' ? '?text=' . rawurlencode($text) : ''); }
+/** Instagram handle from a handle, @handle or profile link. */
+function ig(): string { return preg_match('~^(?:https?://)?(?:www\.)?(?:instagram\.com/|ig\.me/m/)?@?([A-Za-z0-9._]{1,30})/?(?:\?.*)?$~', trim(setting('instagram')), $m) ? $m[1] : ''; }
+/** WhatsApp and Instagram order buttons. $text is a ready message; without it the page builds one from the product or bag. */
+function chat(string $from, string $text = ''): string {
+  $w = setting('whatsapp'); $i = ig(); if (!$w && !$i) return '';
+  $a = fn($k, $u, $ic, $l) => '<a class="btn chat ' . $k . '" href="' . e($u) . '" target="_blank" rel="noopener" data-chat="' . $k . '" data-from="' . $from . '" data-text="' . e($text) . '">' . icon($ic) . $l . '</a>';
+  return '<div class="chats">' . ($w ? $a('wa', wa($w, $text), 'chat', 'WhatsApp') : '') . ($i ? $a('ig', 'https://ig.me/m/' . $i, 'camera', 'Instagram') : '') . '</div>';
+}
 /** Is the shop open right now, in shop time? */
 function hours(): array {
   $o = setting('open_time', '08:00'); $c = setting('close_time', '16:00'); $days = explode(',', setting('open_days', '1,2,3,4,5,6')); $now = date('H:i');
@@ -137,7 +145,7 @@ function icon(string $n): string {
     'back' => '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', 'next' => '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'close' => '<path d="M6 6l12 12M18 6 6 18"/>', 'plus' => '<path d="M12 5v14M5 12h14"/>', 'minus' => '<path d="M5 12h14"/>',
     'search' => '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 'truck' => '<path d="M3 6.500h11v10H3zM14 10h4l3 3.200v3.300h-7"/><circle cx="7.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/>',
     'scale' => '<path d="M5 9h14l1.5 11h-17z"/><circle cx="12" cy="6" r="2.5"/>', 'clock' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', 'check' => '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
-    'orders' => '<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.500h6M9 12.500h6"/>', 'gear' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 'chat' => '<path d="M4 19.5 5.3 15.600A8 8 0 1 1 8.4 18.700z"/>', 'watch' => '<circle cx="12" cy="12" r="5.5"/><path d="M9 7 9.7 3h4.600L15 7M9 17l.7 4h4.600L15 17M12 9.500V12l1.5 1"/>', 'shirt' => '<path d="m8.5 4-5 3 2 4 2-1v10h9V10l2 1 2-4-5-3a3.5 3.5 0 0 1-7 0z"/>', 'gym' => '<path d="M3 10v4M6 7.500v9M18 7.500v9M21 10v4M6 12h12"/>', 'glasses' => '<circle cx="6.5" cy="13.5" r="3.5"/><circle cx="17.5" cy="13.5" r="3.5"/><path d="M10 13a2.2 2.2 0 0 1 4 0M3 13l2-6M21 13l-2-6"/>',
+    'camera' => '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><path d="M16.6 7.4h.01"/>', 'orders' => '<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.500h6M9 12.500h6"/>', 'gear' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 'chat' => '<path d="M4 19.5 5.3 15.600A8 8 0 1 1 8.4 18.700z"/>', 'watch' => '<circle cx="12" cy="12" r="5.5"/><path d="M9 7 9.7 3h4.600L15 7M9 17l.7 4h4.600L15 17M12 9.500V12l1.5 1"/>', 'shirt' => '<path d="m8.5 4-5 3 2 4 2-1v10h9V10l2 1 2-4-5-3a3.5 3.5 0 0 1-7 0z"/>', 'gym' => '<path d="M3 10v4M6 7.500v9M18 7.500v9M21 10v4M6 12h12"/>', 'glasses' => '<circle cx="6.5" cy="13.5" r="3.5"/><circle cx="17.5" cy="13.5" r="3.5"/><path d="M10 13a2.2 2.2 0 0 1 4 0M3 13l2-6M21 13l-2-6"/>',
   ];
   return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }

@@ -1,7 +1,8 @@
 <?php $todo = [];
 if (setting('shipping_confirmed') !== '1') $todo[] = ['Check your delivery fees', 'The fees in the shop are examples. Customers see them as estimates until you check them.', 'admin/delivery', 'shipping_confirmed'];
 if (setting('weights_confirmed') !== '1') $todo[] = ['Check product weights', 'Weights are estimates. They change the shipping fee.', 'admin/products', 'weights_confirmed'];
-if (!setting('whatsapp')) $todo[] = ['Add your WhatsApp number', 'Customers can then message you about their order.', 'admin/settings', ''];
+if (!setting('whatsapp')) $todo[] = ['Add your WhatsApp number', 'Customers can then send you their order in one tap.', 'admin/settings', ''];
+if (!ig()) $todo[] = ['Add your Instagram username', 'Customers can then order by Instagram message.', 'admin/settings', ''];
 if (!setting('email')) $todo[] = ['Add an email for new orders', 'You get an email each time someone orders.', 'admin/settings', '']; ?>
 <?php if ($todo): ?><section class="todo"><h2>Before you share the shop</h2><ul><?php foreach ($todo as [$t, $d, $u, $k]): ?><li><a href="<?= url($u) ?>"><b><?= $t ?></b><span><?= $d ?></span></a><?php if ($k): ?><form method="post" action="<?= url('admin/settings') ?>"><?= csrf_field() ?><input type="hidden" name="do" value="confirm"><input type="hidden" name="key" value="<?= $k ?>"><button class="small">They're right</button></form><?php endif ?></li><?php endforeach ?></ul></section><?php endif ?>
 <dl class="nums"><div class="hot"><dt>New orders</dt><dd><?= $new ?></dd></div><div><dt>Orders this month</dt><dd><?= $count ?></dd></div><div><dt>Order value this month</dt><dd><?= money($sales) ?></dd></div><div><dt>Products in the shop</dt><dd><?= $live ?></dd></div></dl>

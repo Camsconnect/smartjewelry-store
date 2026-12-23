@@ -1,7 +1,7 @@
 <?php
 // Starting catalogue: the 16 products and prices sent by the shop. Weights are estimates until the shop confirms them.
 function seed(): void {
-  $S = ['shop_name' => 'Smartjewelry', 'open_time' => '08:00', 'close_time' => '16:00', 'open_days' => '1,2,3,4,5,6', 'whatsapp' => '', 'email' => '', 'payments' => '', 'shipping_confirmed' => '0', 'weights_confirmed' => '0'];
+  $S = ['shop_name' => 'Smartjewelry', 'open_time' => '08:00', 'close_time' => '16:00', 'open_days' => '1,2,3,4,5,6', 'whatsapp' => '', 'instagram' => '', 'email' => '', 'payments' => '', 'shipping_confirmed' => '0', 'weights_confirmed' => '0'];
   foreach ($S as $k => $v) q('INSERT IGNORE INTO settings (k,v) VALUES (?,?)', [$k, $v]);
   if (val('SELECT COUNT(*) FROM products')) return;
   $cat = [];

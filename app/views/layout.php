@@ -9,7 +9,7 @@
 <link rel="preload" href="<?= url('assets/fonts/hanken.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="<?= asset('assets/shop.css') ?>">
 <script>document.documentElement.classList.add('js')</script></head>
-<body data-page="<?= e($page) ?>" data-base="<?= e(base()) ?>" data-csrf="<?= csrf() ?>">
+<body data-page="<?= e($page) ?>" data-base="<?= e(base()) ?>" data-csrf="<?= csrf() ?>" data-wa="<?= e(preg_replace('/\D/', '', setting('whatsapp'))) ?>" data-shop="<?= e($shop) ?>">
 <a class="skip" href="#main">Skip to content</a>
 <header class="top"><a class="logo" href="<?= url() ?>"><?= e($shop) ?></a>
   <nav class="desk" aria-label="Main"><a href="<?= url() ?>"<?= $on('home') ?>>Home</a><a href="<?= url('shop') ?>"<?= $on('shop') ?>>Shop</a><a href="<?= url('saved') ?>"<?= $on('saved') ?>>Saved</a></nav>
@@ -20,7 +20,7 @@
 <footer class="foot"><div class="wrap">
   <p class="big"><?= e($shop) ?></p>
   <dl><div><dt>Shop hours</dt><dd><?= e($h['days']) ?><br><?= e($h['time']) ?></dd></div>
-  <?php if (setting('whatsapp') || setting('email')): ?><div><dt>Talk to us</dt><dd><?php if ($w = setting('whatsapp')): ?><a href="<?= e(wa($w)) ?>">WhatsApp <?= e($w) ?></a><br><?php endif ?><?php if ($m = setting('email')): ?><a href="mailto:<?= e($m) ?>"><?= e($m) ?></a><?php endif ?></dd></div><?php endif ?>
+  <?php if (setting('whatsapp') || ig() || setting('email')): ?><div><dt>Talk to us</dt><dd><?php if ($w = setting('whatsapp')): ?><a href="<?= e(wa($w)) ?>">WhatsApp <?= e($w) ?></a><br><?php endif ?><?php if ($g = ig()): ?><a href="https://instagram.com/<?= e($g) ?>" target="_blank" rel="noopener">Instagram @<?= e($g) ?></a><br><?php endif ?><?php if ($m = setting('email')): ?><a href="mailto:<?= e($m) ?>"><?= e($m) ?></a><?php endif ?></dd></div><?php endif ?>
   <div><dt>Your things</dt><dd><a href="<?= url('saved') ?>">Saved pieces</a><br><a href="<?= url('saved') ?>#orders">Your orders</a></dd></div></dl></div></footer>
 <?php endif ?>
 <?php if (!in_array($page, ['product', 'checkout'])): ?>
@@ -29,6 +29,6 @@
   <a href="<?= url('saved') ?>"<?= $on('saved') ?>><?= icon('heart') ?><span>Saved</span></a><button type="button" data-bag aria-label="Open bag"><?= icon('bag') ?><b data-count hidden></b></button></nav>
 <?php endif ?>
 <dialog class="sheet" id="bag" aria-labelledby="bagt"><div class="grab" aria-hidden="true"></div><header><h2 id="bagt">Your bag</h2><button class="round" type="button" data-close aria-label="Close bag"><?= icon('close') ?></button></header><div class="lines" data-lines></div>
-  <footer data-bagfoot hidden><dl class="sum"><div><dt>Subtotal</dt><dd data-sub></dd></div></dl><p class="hint">Shipping is added at checkout, based on your area and the weight.</p><a class="btn" href="<?= url('checkout') ?>">Go to checkout</a></footer></dialog>
+  <footer data-bagfoot hidden><dl class="sum"><div><dt>Subtotal</dt><dd data-sub></dd></div></dl><p class="hint">Shipping is added at checkout, based on your area and the weight.</p><a class="btn" href="<?= url('checkout') ?>">Go to checkout</a><?php if ($c = chat('bag')): ?><p class="or">Or send your bag as a message</p><?= $c ?><?php endif ?></footer></dialog>
 <div class="toast" role="status" aria-live="polite"></div>
 <script src="<?= asset('assets/shop.js') ?>" defer></script></body></html>

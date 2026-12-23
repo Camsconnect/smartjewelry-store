@@ -53,6 +53,14 @@
 
   document.addEventListener('click', e => {
     const t = e.target, h = f => t.closest(f); let b;
+    if (b = h('[data-chat]')) {
+      let m = b.dataset.text; const hi = `Hello ${body.dataset.shop}, I would like to order:\n\n`;
+      if (b.dataset.from === 'product') { const r = $$('input[name=opt]'), c = r.find(x => x.checked); if (r.length && !c) { e.preventDefault(); $('[data-opterr]').hidden = false; return $('.opts').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }) } const q = +$('[data-step] output').textContent; m = `${hi}${q} x ${$('[data-pname]').textContent}${c ? ', ' + $('.opts legend').textContent + ' ' + c.value : ''} ${money(q * $('[data-main]').dataset.price)}\n${location.href.split('#')[0]}` }
+      if (b.dataset.from === 'bag') m = hi + quote.lines.map(l => `${l.qty} x ${l.name}${l.opt ? `, ${l.optName} ${l.opt}` : ''} ${money(l.line)}`).join('\n') + `\n\nSubtotal: ${money(quote.subtotal)}`;
+      if (b.dataset.chat === 'wa') b.href = `https://wa.me/${body.dataset.wa}?text=${encodeURIComponent(m)}`;
+      else { navigator.clipboard?.writeText(m).then(() => toast('Order copied. Paste it into the Instagram chat.'), () => {}) }
+      return;
+    }
     if (h('[data-bag]')) return openBag();
     if (h('[data-close]') || t === sheet) return closeBag();
     if (b = h('[data-save]')) { const id = +b.dataset.save, s = store.get('saved'), on = s.includes(id); store.set('saved', on ? s.filter(x => x !== id) : [...s, id]); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); hearts(); return toast(on ? 'Removed from saved' : 'Saved') }
