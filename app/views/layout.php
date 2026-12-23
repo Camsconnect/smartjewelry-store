@@ -8,7 +8,7 @@
 <link rel="icon" href="<?= asset('assets/icon.svg') ?>" type="image/svg+xml">
 <link rel="preload" href="<?= url('assets/fonts/hanken.woff2') ?>" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="<?= url('assets/fonts/cormorant-600.woff2') ?>" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="<?= asset('assets/shop.css') ?>">
+<link rel="stylesheet" href="<?= asset('assets/shop.css') ?>"><?php if ($page === 'account'): ?><link rel="stylesheet" href="<?= asset('assets/sky.css') ?>"><?php endif ?>
 <script>document.documentElement.classList.add('js')</script></head>
 <body data-page="<?= e($page) ?>" data-base="<?= e(base()) ?>" data-csrf="<?= csrf() ?>" data-wa="<?= e(preg_replace('/\D/', '', setting('whatsapp'))) ?>" data-shop="<?= e($shop) ?>">
 <a class="skip" href="#main">Skip to content</a>

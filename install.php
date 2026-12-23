@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   catch (Throwable $x) { $err = $x->getMessage(); }
 }
 ?><!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Set up the shop</title>
-<link rel="stylesheet" href="<?= asset('assets/admin.css') ?>"><body class="login"><form method="post" class="box"><h1>Choose your dashboard login</h1><p class="hint">This opens your shop. You use this login each time you manage it.</p>
+<link rel="stylesheet" href="<?= asset('assets/admin.css') ?>"><link rel="stylesheet" href="<?= asset('assets/sky.css') ?>"><body class="night"><?= view('views/sky') ?><form method="post" class="box pane-in"><h1>Choose your dashboard login</h1><p class="hint">This opens your shop. You use this login each time you manage it.</p>
 <?php if ($err): ?><p class="err" role="alert"><?= e($err) ?></p><?php endif ?><?= csrf_field() ?><input type="hidden" name="key" value="<?= e($key) ?>">
 <label>Username<input name="admin" value="<?= e($_POST['admin'] ?? '') ?>" autocomplete="username" autocapitalize="none" required></label><label>Password<input name="adminpass" type="password" minlength="10" autocomplete="new-password" required></label>
 <button class="btn">Open the shop</button></form></body></html>
