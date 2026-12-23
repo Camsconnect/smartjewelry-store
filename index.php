@@ -17,6 +17,7 @@ $seg = explode('/', $path); $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 function page(string $file, array $v = [], int $code = 200): never { http_response_code($code); echo view('views/layout', $v + ['body' => view("views/$file", $v), 'page' => $file]); exit; }
 
 try {
+  upgrade();
   if ($seg[0] === 'admin') { require __DIR__ . '/app/admin/admin.php'; exit; }
 
   if ($path === 'api/quote' && $post) { $in = json_decode(file_get_contents('php://input'), true) ?: []; json(quote((array)($in['items'] ?? []), (int)($in['area'] ?? 0))); }

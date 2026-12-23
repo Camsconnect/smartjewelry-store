@@ -35,6 +35,22 @@ function val(string $sql, array $a = []) { return q($sql, $a)->fetchColumn(); }
 function setting(string $k, string $d = ''): string { static $s; if ($s === null || $k === '!') $s = array_column(rows('SELECT k,v FROM settings'), 'v', 'k'); return $s[$k] ?? $d; }
 function set_setting(string $k, string $v): void { q('INSERT INTO settings (k,v) VALUES (?,?) ON DUPLICATE KEY UPDATE v=VALUES(v)', [$k, $v]); }
 
+/** Bring a shop that was set up with an older version up to date. Runs once, and keeps everything the shop has saved. */
+function upgrade(): void {
+  if ((int)setting('schema', '1') >= 2) return;
+  $has = array_column(rows('SHOW COLUMNS FROM areas'), 'Field');
+  if (!in_array('kind', $has, true)) db()->exec("ALTER TABLE areas ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'flat' AFTER name");
+  if (!in_array('km', $has, true)) db()->exec('ALTER TABLE areas ADD COLUMN km DECIMAL(7,1) NOT NULL DEFAULT 0 AFTER base_fee');
+  foreach (['ship_per_km' => '0.20', 'ship_min' => '2', 'ship_kg' => '5', 'ship_extra' => '1'] as $k => $v) q('INSERT IGNORE INTO settings (k,v) VALUES (?,?)', [$k, $v]);
+  // Only the untouched example areas are replaced with the newer examples.
+  $a = rows('SELECT id,name,base_fee FROM areas ORDER BY id');
+  if (setting('shipping_confirmed') !== '1' && count($a) === 2 && $a[0]['name'] === 'Harare' && (float)$a[0]['base_fee'] === 2.0 && $a[1]['name'] === 'Other towns in Zimbabwe' && (float)$a[1]['base_fee'] === 4.0) {
+    q("UPDATE areas SET name='Harare CBD' WHERE id=?", [$a[0]['id']]); q('UPDATE areas SET base_fee=8, sort=3 WHERE id=?', [$a[1]['id']]);
+    q("INSERT INTO areas (name,kind,base_fee,km,eta,sort) VALUES ('Harare suburbs','flat',4,0,'',1),('Chitungwiza','km',0,25,'',2)");
+  }
+  set_setting('schema', '2'); setting('!');
+}
+
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
 function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . csrf() . '">'; }
 function csrf_ok(): bool { return hash_equals(csrf(), (string)($_POST['csrf'] ?? $_SERVER['HTTP_X_CSRF'] ?? '')); }
