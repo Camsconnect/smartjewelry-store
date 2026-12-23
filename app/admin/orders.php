@@ -1,0 +1,1 @@
+<div class="seg"><a href="<?= url('admin/orders') ?>"<?= $f ? '' : ' aria-current="true"' ?>>All</a><?php foreach (STATUSES as $k => $l): ?><a href="<?= url('admin/orders?status=' . $k) ?>"<?= $f === $k ? ' aria-current="true"' : '' ?>><?= $l ?></a><?php endforeach ?></div><?= view('admin/orderlist', ['list' => $list]) ?>

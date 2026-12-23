@@ -1,0 +1,120 @@
+<?php
+// Dashboard: login, products, orders, delivery, settings.
+$s1 = $seg[1] ?? ''; $id = (int)($seg[2] ?? 0);
+header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+function admin(string $file, string $title, array $v = []): never { echo view('admin/shell', $v + ['title' => $title, 'file' => $file, 'body' => $file === 'login' ? '' : view("admin/$file", $v), 'fresh' => $file === 'login' ? 0 : (int)val("SELECT COUNT(*) FROM orders WHERE status='new'")]); exit; }
+$in = fn(string $k, int $n = 250) => mb_substr(trim((string)($_POST[$k] ?? '')), 0, $n);
+$num = fn(string $k) => ($x = str_replace([',', '$', ' '], '', (string)($_POST[$k] ?? ''))) === '' ? null : (is_numeric($x) && $x >= 0 && $x < 1000000 ? (float)$x : false);
+if ($post && !csrf_ok()) { flash($_POST || !($_SERVER['CONTENT_LENGTH'] ?? 0) ? 'The page expired before saving. Try again.' : 'Those photos are too large to send together. Add fewer at a time.'); redirect($s1 === 'login' || empty($_SESSION['admin']) ? 'admin/login' : implode('/', array_slice($seg, 0, 3))); }
+
+if ($s1 === 'login') {
+  $err = '';
+  if ($post) {
+    if (too_many('login', 6, 900)) $err = 'Too many tries. Wait 15 minutes, then try again.';
+    else {
+      $a = row('SELECT * FROM admins WHERE username=?', [$in('username', 60)]);
+      if (password_verify((string)($_POST['password'] ?? ''), $a['pass'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG') && $a) { session_regenerate_id(true); $_SESSION['admin'] = $a['id']; unset($_SESSION['csrf']); redirect('admin'); }
+      hit('login'); $err = 'That username and password don\'t match.';
+    }
+  }
+  if (!empty($_SESSION['admin'])) redirect('admin');
+  admin('login', 'Log in', ['err' => $err]);
+}
+if (empty($_SESSION['admin']) || !row('SELECT id FROM admins WHERE id=?', [$_SESSION['admin']])) redirect('admin/login');
+if ($s1 === 'logout' && $post) { session_destroy(); redirect('admin/login'); }
+
+if ($s1 === '') {
+  $m = date('Y-m-01 00:00:00');
+  admin('home', 'Overview', ['new' => (int)val("SELECT COUNT(*) FROM orders WHERE status='new'"), 'sales' => (float)val("SELECT COALESCE(SUM(total),0) FROM orders WHERE status<>'cancelled' AND created_at>=?", [$m]), 'count' => (int)val("SELECT COUNT(*) FROM orders WHERE status<>'cancelled' AND created_at>=?", [$m]), 'live' => (int)val('SELECT COUNT(*) FROM products WHERE visible=1'),
+    'low' => rows('SELECT id,name,stock FROM products WHERE stock IS NOT NULL AND stock<=3 AND visible=1 ORDER BY stock LIMIT 6'), 'recent' => rows('SELECT * FROM orders ORDER BY id DESC LIMIT 6')]);
+}
+
+if ($s1 === 'orders') {
+  if ($id && ($o = row('SELECT * FROM orders WHERE id=?', [$id]))) {
+    if ($post) {
+      if (isset($_POST['status']) && isset(STATUSES[$_POST['status']]) && $_POST['status'] !== $o['status']) {
+        $to = $_POST['status']; db()->beginTransaction();
+        // Cancelling puts tracked stock back. Reopening takes it out again.
+        $done = q('UPDATE orders SET status=? WHERE id=? AND status=?', [$to, $id, $o['status']])->rowCount();
+        $d = $to === 'cancelled' ? 1 : ($o['status'] === 'cancelled' ? -1 : 0);
+        if ($done && $d) foreach (rows('SELECT product_id,qty FROM order_items WHERE order_id=? AND product_id IS NOT NULL', [$id]) as $i) q('UPDATE products SET stock=GREATEST(0,stock+?) WHERE id=? AND stock IS NOT NULL', [$d * $i['qty'], $i['product_id']]);
+        db()->commit(); flash('Order marked as ' . strtolower(STATUSES[$to]) . '.');
+      }
+      if (isset($_POST['admin_note'])) { q('UPDATE orders SET admin_note=? WHERE id=?', [$in('admin_note', 1000), $id]); flash('Note saved.'); }
+      if (isset($_POST['shipping']) && is_float($f = $num('shipping'))) { q('UPDATE orders SET shipping=?, total=subtotal+?, estimate=0 WHERE id=?', [$f, $f, $id]); flash('Shipping fee saved. The customer sees the new total.'); }
+      redirect("admin/orders/$id");
+    }
+    admin('order', 'Order SJ-' . (1000 + $id), ['o' => $o, 'items' => rows('SELECT * FROM order_items WHERE order_id=?', [$id])]);
+  }
+  $f = isset(STATUSES[$_GET['status'] ?? '']) ? $_GET['status'] : '';
+  admin('orders', 'Orders', ['f' => $f, 'list' => rows('SELECT o.*, (SELECT SUM(qty) FROM order_items WHERE order_id=o.id) n FROM orders o' . ($f ? ' WHERE status=?' : '') . ' ORDER BY id DESC LIMIT 300', $f ? [$f] : [])]);
+}
+
+if ($s1 === 'products') {
+  $s2 = $seg[2] ?? '';
+  if ($post && $s2 === 'toggle') { q('UPDATE products SET visible=1-visible WHERE id=?', [(int)$in('id')]); json(['ok' => 1]); }
+  if ($post && $s2 === 'delete') {
+    $pid = (int)$in('id'); foreach (rows('SELECT path FROM product_images WHERE product_id=?', [$pid]) as $i) drop_image($i['path']);
+    q('DELETE FROM products WHERE id=?', [$pid]); flash('Product deleted.'); redirect('admin/products');
+  }
+  if ($s2 === 'new' || $id) {
+    $p = $id ? (products('p.id=?', [$id])[0] ?? null) : null; if ($id && !$p) redirect('admin/products');
+    $errs = [];
+    if ($post) {
+      $d = ['name' => $in('name', 140), 'category_id' => (int)$in('category_id') ?: null, 'price' => $num('price'), 'old_price' => $num('old_price'), 'description' => $in('description', 4000), 'weight' => $num('weight'), 'stock' => $num('stock'), 'option_name' => $in('option_name', 40), 'option_values' => $in('option_values', 500), 'shipping_note' => $in('shipping_note', 300), 'featured' => (int)isset($_POST['featured']), 'visible' => (int)isset($_POST['visible'])];
+      if ($d['name'] === '') $errs[] = 'Give the product a name.';
+      if (!is_float($d['price'])) $errs[] = 'Enter a price, such as 24 or 24.50.';
+      foreach (['old_price' => 'old price', 'weight' => 'weight', 'stock' => 'stock'] as $k => $l) if ($d[$k] === false) $errs[] = "Enter the $l as a number, or leave it empty.";
+      if ($d['stock'] !== null && $d['stock'] !== false) $d['stock'] = (int)$d['stock'];
+      $ups = []; $files = $_FILES['photos'] ?? null;
+      if (!$errs && $files) foreach ($files['tmp_name'] as $k => $t) { if ($files['error'][$k] === UPLOAD_ERR_NO_FILE) continue; if ($files['error'][$k] || !is_uploaded_file($t)) { $errs[] = e($files['name'][$k]) . ' did not upload. It may be too large.'; continue; } try { $ups[] = save_image($t); } catch (Throwable $x) { $errs[] = $files['name'][$k] . ': ' . $x->getMessage(); } }
+      if (!$errs) {
+        if ($p) q('UPDATE products SET ' . implode(',', array_map(fn($k) => "$k=?", array_keys($d))) . ' WHERE id=?', [...array_values($d), $id]);
+        else { $d['slug'] = slugify($d['name'], 'products'); q('INSERT INTO products (' . implode(',', array_keys($d)) . ') VALUES (' . implode(',', array_fill(0, count($d), '?')) . ')', array_values($d)); $id = (int)db()->lastInsertId(); }
+        foreach (array_map('intval', (array)($_POST['drop'] ?? [])) as $x) if ($i = row('SELECT * FROM product_images WHERE id=? AND product_id=?', [$x, $id])) { drop_image($i['path']); q('DELETE FROM product_images WHERE id=?', [$x]); }
+        $n = (int)val('SELECT COALESCE(MAX(sort),0) FROM product_images WHERE product_id=?', [$id]); foreach ($ups as $u) q('INSERT INTO product_images (product_id,path,cutout,tint,sort) VALUES (?,?,?,?,?)', [$id, $u['path'], $u['cutout'], $u['tint'], ++$n]);
+        if ($c = (int)$in('cover')) { q('UPDATE product_images SET sort=sort+1 WHERE product_id=?', [$id]); q('UPDATE product_images SET sort=0 WHERE id=? AND product_id=?', [$c, $id]); }
+        flash($p ? 'Changes saved.' : 'Product added.'); redirect('admin/products');
+      }
+      foreach ($ups as $u) drop_image($u['path']);
+      foreach ($d as $k => $x) $d[$k] = $x === false ? ($_POST[$k] ?? '') : $x; $p = $d + ($p ?? ['images' => [], 'id' => 0]);
+    }
+    admin('product', $id ? 'Edit product' : 'Add a product', ['p' => $p, 'errs' => $errs, 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
+  }
+  admin('products', 'Products', ['list' => products()]);
+}
+
+if ($s1 === 'delivery') {
+  if ($post) {
+    if ($_POST['do'] === 'delete') { q('DELETE FROM areas WHERE id=?', [(int)$in('id')]); flash('Delivery area deleted.'); }
+    else {
+      $a = [$in('name', 100), $num('base_fee'), $num('per_kg') ?? 0.0, $in('eta', 80)];
+      if ($a[0] === '' || !is_float($a[1]) || $a[2] === false) flash('Enter an area name and a fee, such as 3 or 3.50.');
+      else { if ($i = (int)$in('id')) q('UPDATE areas SET name=?,base_fee=?,per_kg=?,eta=? WHERE id=?', [...$a, $i]); else q('INSERT INTO areas (name,base_fee,per_kg,eta,sort) VALUES (?,?,?,?,99)', $a); flash('Delivery area saved.'); }
+    }
+    redirect('admin/delivery');
+  }
+  admin('delivery', 'Delivery', ['areas' => areas()]);
+}
+
+if ($s1 === 'settings') {
+  if ($post) {
+    $do = $_POST['do'] ?? '';
+    if ($do === 'shop') {
+      $em = $in('email', 160); if ($em && !filter_var($em, FILTER_VALIDATE_EMAIL)) { flash('Check the email address.'); redirect('admin/settings'); }
+      $days = array_intersect(array_map('strval', (array)($_POST['days'] ?? [])), ['1', '2', '3', '4', '5', '6', '7']); $t = fn($k, $d) => preg_match('/^\d\d:\d\d$/', $in($k)) ? $in($k) : $d;
+      foreach (['shop_name' => $in('shop_name', 60) ?: 'Smartjewelry', 'whatsapp' => $in('whatsapp', 30), 'email' => $em, 'payments' => $in('payments', 600), 'open_time' => $t('open_time', '08:00'), 'close_time' => $t('close_time', '16:00'), 'open_days' => implode(',', $days)] as $k => $v) set_setting($k, $v);
+      flash('Settings saved.');
+    }
+    if ($do === 'confirm') { $k = $in('key'); if (in_array($k, ['shipping_confirmed', 'weights_confirmed'], true)) { set_setting($k, '1'); flash('Marked as checked.'); } redirect('admin'); }
+    if ($do === 'cat') { $n = $in('name', 80); if ($i = (int)$in('id')) { if (isset($_POST['remove'])) { q('DELETE FROM categories WHERE id=?', [$i]); flash('Category deleted. Its products are still in the shop.'); } elseif ($n) { q('UPDATE categories SET name=? WHERE id=?', [$n, $i]); flash('Category saved.'); } } elseif ($n) { q('INSERT INTO categories (name,slug,sort) VALUES (?,?,99)', [$n, slugify($n, 'categories')]); flash('Category added.'); } }
+    if ($do === 'pass') {
+      $a = row('SELECT * FROM admins WHERE id=?', [$_SESSION['admin']]); $new = (string)($_POST['new'] ?? '');
+      if (!password_verify((string)($_POST['current'] ?? ''), $a['pass'])) flash('The current password is not right.'); elseif (strlen($new) < 10) flash('Use at least 10 characters for the new password.');
+      else { q('UPDATE admins SET pass=? WHERE id=?', [password_hash($new, PASSWORD_DEFAULT), $a['id']]); flash('Password changed.'); }
+    }
+    redirect('admin/settings');
+  }
+  admin('settings', 'Settings', ['cats' => rows('SELECT c.*, (SELECT COUNT(*) FROM products WHERE category_id=c.id) n FROM categories c ORDER BY sort,id')]);
+}
+redirect('admin');
