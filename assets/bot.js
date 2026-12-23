@@ -43,6 +43,7 @@
     return got / all - extra * .04;
   }
   const CONTACT = () => [{ t: 'Carry on here', talk: 1 }, ...(D.wa ? [{ t: 'Continue on WhatsApp', wa: 1 }] : D.ig ? [{ t: 'Message on Instagram', href: 'https://ig.me/m/' + D.ig }] : [])];
+  const NOW = () => D.hours.open ? `${D.hours.now}.` : `The shop is closed now. ${D.hours.now}.`;
   const PERSON = lead => ({ text: `${lead} I can hand you over to a person. ${D.wa ? 'Do you want to carry on in this chat, or on WhatsApp?' : D.ig ? 'Do you want to carry on in this chat, or on Instagram?' : 'Do you want to carry on in this chat?'}`, chips: CONTACT() });
   let want = '';
 
@@ -123,15 +124,15 @@
     if (/return|refund|exchange/.test(t) && D.returns) return { text: 'You can read the shop\'s return policy here.', chips: [{ t: 'Return policy', href: base + '/policy/returns' }, ...CONTACT()] };
     if (/privacy|my (data|details)/.test(t)) return { text: 'Here is how the shop uses your details.', chips: [{ t: 'Privacy policy', href: base + '/policy/privacy' }] };
     if (/return|refund|exchange|warrant|guarantee|genuine|original|authentic|fake|waterproof|water resistant|battery|repair|broken|damaged/.test(t)) return human("I don't have a confirmed answer for that, and I don't want to guess.", true);
-    if (/\b(open|close|closing|closed|hours|opening|time do you)\b/.test(t)) return { text: `${D.hours.now}. ${D.hours.days ? `The shop is open ${D.hours.days}, ${D.hours.time}.` : ''} You can order here at any time.` };
+    if (/\b(open|close|closing|closed|hours|opening|time do you)\b/.test(t)) return { text: `${NOW()} ${D.hours.days ? `The shop is open ${D.hours.days}, ${D.hours.time}.` : ''} You can order here at any time.` };
     if (ideas.includes('bulk')) return bulk(t);
     if (/deliver|shipping|ship\b|courier|transport|postage/.test(t) || /\b(come|bring|send|get)\b.*\b(it|them|this)?\b.*\b(to|in|at)\b.*\b(my|me)\b/.test(t) || D.areas.some(a => t === a.name.toLowerCase()) || (words(t).length < 4 && place(t) && !place(t).abroad)) return ship(t);
     if (/\b(pay|payment|payments|ecocash|cash|card|visa|mastercard|innbucks|swipe|zipit)\b/.test(t)) return { text: D.pays.length ? `You can pay with ${D.pays.join(', ')}. You choose at checkout.` : 'You pay nothing on the website. The shop contacts you after you order and arranges payment.' };
     if (/\b(account|sign up|signup|register|log ?in|password)\b/.test(t)) return { text: 'You can log in or create an account here. You can also order without one.', chips: [{ t: 'Your account', href: base + '/account' }] };
     { const p = named(t, /\b(about|tell|detail\w*|describe|info\w*|spec\w*|feature\w*|how much|price|cost|available|in stock|do you have|have you got)\b/.test(t)); if (p && !/how.*(order|buy)/.test(t)) return tell(p) }
     if (/how.*(order|buy)|place an order|checkout/.test(t)) return { text: 'Add pieces to your bag, open the bag, then tap "Go to checkout". Enter your address, check the total and place the order. You don\'t need an account.', chips: [{ t: 'Browse the shop', href: base + '/shop' }] };
-    if (/\b(talk|speak|contact|whatsapp|instagram|phone|call|person|human|agent|someone|number|email|located|location|address|manager|owner)\b/.test(t)) return PERSON(`${D.hours.now}.${D.email ? ` You can email ${D.email}.` : ''}`);
-    if (ideas.includes('place') && !sense(raw).more.length) return human("I don't have the shop's address yet.", true);
+    if (!/\b(my|e-?mail|web|website|person|someone|human|talk|speak)\b/.test(t) && (/\b(located|location|address|directions|physical shop)\b/.test(t) || (ideas.includes('place') && !sense(raw).more.length))) return D.addr ? { text: `You can find us at ${D.addr}\n\n${NOW()}${D.hours.days ? ` We're open ${D.hours.days}, ${D.hours.time}.` : ''}`, chips: [{ t: 'Open in Maps', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(D.addr) }, { t: 'Do you deliver?' }] } : human(`I don't have the shop's address yet.${D.areas.length ? ` You can order here, and we deliver to ${areaList()}.` : ' You can order here at any time.'}`, true);
+    if (/\b(talk|speak|contact|whatsapp|instagram|phone|call|person|human|agent|someone|number|email|manager|owner)\b/.test(t)) return PERSON(`${NOW()}${D.email ? ` You can email ${D.email}.` : ''}`);
     return pick(t) || human("Sorry, I don't understand your question yet.", true);
   }
 
