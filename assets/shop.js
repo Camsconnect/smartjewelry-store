@@ -66,7 +66,7 @@
     if (b = h('[data-save]')) { const id = +b.dataset.save, s = store.get('saved'), on = s.includes(id); store.set('saved', on ? s.filter(x => x !== id) : [...s, id]); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); hearts(); return toast(on ? 'Removed from saved' : 'Saved') }
     if (b = h('[data-go]')) return location.href = b.dataset.go;
     if (b = h('[data-add]')) {
-      if (!b.hasAttribute('data-main')) return add(+b.dataset.add, '', 1, $('img', b.closest('.card,.slab')));
+      if (!b.hasAttribute('data-main')) return add(+b.dataset.add, '', 1, b.closest('.card,.slab')?.querySelector('img'));
       const r = $$('input[name=opt]'), c = r.find(x => x.checked); if (r.length && !c) { $('[data-opterr]').hidden = false; return $('.opts').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }) }
       return add(+b.dataset.add, c?.value || '', +$('[data-step] output').textContent, $('.shot .main'), +b.dataset.max);
     }

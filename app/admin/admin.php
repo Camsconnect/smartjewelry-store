@@ -97,6 +97,22 @@ if ($s1 === 'delivery') {
   admin('delivery', 'Delivery', ['areas' => areas()]);
 }
 
+if ($s1 === 'chatbot') {
+  if ($post) {
+    $do = $_POST['do'] ?? '';
+    if ($do === 'bot') { set_setting('bot_on', isset($_POST['bot_on']) ? '1' : '0'); set_setting('bot_name', $in('bot_name', 24) ?: 'Ticky'); flash('Chatbot saved.'); }
+    if ($do === 'faq') {
+      $i = (int)$in('id');
+      if (isset($_POST['remove'])) { q('DELETE FROM faqs WHERE id=?', [$i]); flash('Answer deleted.'); }
+      elseif ($in('question', 200) === '' || $in('answer', 1000) === '') flash('Write both the question and the answer.');
+      else { if ($i) q('UPDATE faqs SET question=?,answer=? WHERE id=?', [$in('question', 200), $in('answer', 1000), $i]); else q('INSERT INTO faqs (question,answer) VALUES (?,?)', [$in('question', 200), $in('answer', 1000)]); if ($k = (int)$in('ask')) q('DELETE FROM asks WHERE id=?', [$k]); flash('Answer saved. The chatbot uses it now.'); }
+    }
+    if ($do === 'drop') { q('DELETE FROM asks WHERE id=?', [(int)$in('id')]); flash('Question removed.'); }
+    redirect('admin/chatbot');
+  }
+  admin('chatbot', 'Chatbot', ['faqs' => rows('SELECT * FROM faqs ORDER BY id'), 'asks' => rows('SELECT * FROM asks ORDER BY id DESC LIMIT 30')]);
+}
+
 if ($s1 === 'settings') {
   if ($post) {
     $do = $_POST['do'] ?? '';

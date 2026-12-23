@@ -30,5 +30,10 @@
 <?php endif ?>
 <dialog class="sheet" id="bag" aria-labelledby="bagt"><div class="grab" aria-hidden="true"></div><header><h2 id="bagt">Your bag</h2><button class="round" type="button" data-close aria-label="Close bag"><?= icon('close') ?></button></header><div class="lines" data-lines></div>
   <footer data-bagfoot hidden><dl class="sum"><div><dt>Subtotal</dt><dd data-sub></dd></div></dl><p class="hint">Shipping is added at checkout, based on your area and the weight.</p><a class="btn" href="<?= url('checkout') ?>">Go to checkout</a><?php if ($c = chat('bag')): ?><p class="or">Or send your bag as a message</p><?= $c ?><?php endif ?></footer></dialog>
+<?php if (setting('bot_on', '1') === '1' && $page !== 'checkout'): $bn = setting('bot_name', 'Ticky'); ?>
+<button class="bot" type="button" data-bot aria-label="Chat with <?= e($bn) ?>, the shop helper"><?= ticky() ?></button><p class="hey" data-hey hidden><button type="button" data-bot>Need help choosing?</button><button type="button" data-heyx aria-label="Dismiss"><?= icon('close') ?></button></p>
+<dialog class="sheet chatbox" id="bot" aria-labelledby="bott"><header><?= ticky() ?><div><h2 id="bott"><?= e($bn) ?></h2><p>Automatic shop helper</p></div><button class="round" type="button" data-botx aria-label="Close chat"><?= icon('close') ?></button></header>
+  <div class="log" data-log role="log" aria-live="polite" tabindex="0"></div><form data-ask><input name="q" maxlength="200" placeholder="Ask about products or delivery" aria-label="Your question" autocomplete="off" enterkeyhint="send"><button class="round" aria-label="Send"><?= icon('next') ?></button></form><p class="fine">Questions <?= e($bn) ?> can't answer are shared with the shop.</p></dialog>
+<script src="<?= asset('assets/bot.js') ?>" defer></script><?php endif ?>
 <div class="toast" role="status" aria-live="polite"></div>
 <script src="<?= asset('assets/shop.js') ?>" defer></script></body></html>

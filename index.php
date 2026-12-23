@@ -18,6 +18,14 @@ try {
 
   if ($path === 'api/quote' && $post) { $in = json_decode(file_get_contents('php://input'), true) ?: []; json(quote((array)($in['items'] ?? []), (int)($in['area'] ?? 0))); }
 
+  if ($path === 'api/bot' && !$post) json(bot_data());
+  // Questions the helper could not answer are kept so the shop can teach it.
+  if ($path === 'api/ask' && $post) {
+    $t = mb_substr(trim((string)((json_decode(file_get_contents('php://input'), true) ?: [])['q'] ?? '')), 0, 200);
+    if (csrf_ok() && mb_strlen($t) > 2 && !too_many('ask', 20, 3600)) { hit('ask'); q('INSERT INTO asks (question,at) VALUES (?,?)', [$t, date('Y-m-d H:i:s')]); q('DELETE FROM asks WHERE id <= (SELECT m FROM (SELECT MAX(id)-200 m FROM asks) x)'); }
+    json(['ok' => 1]);
+  }
+
   if ($path === 'api/order' && $post) {
     if (!csrf_ok()) json(['error' => 'This page was open for a long time. Refresh it and place the order again. Your bag is saved.'], 419);
     $in = json_decode(file_get_contents('php://input'), true) ?: []; $f = fn($k, $n) => mb_substr(trim((string)($in[$k] ?? '')), 0, $n);
