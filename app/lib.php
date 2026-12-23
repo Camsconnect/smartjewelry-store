@@ -95,7 +95,7 @@ function ig(): string { return preg_match('~^(?:https?://)?(?:www\.)?(?:instagra
 function chat(string $from, string $text = ''): string {
   $w = setting('whatsapp'); $i = ig(); if (!$w && !$i) return '';
   $a = fn($k, $u, $ic, $l) => '<a class="btn chat ' . $k . '" href="' . e($u) . '" target="_blank" rel="noopener" data-chat="' . $k . '" data-from="' . $from . '" data-text="' . e($text) . '">' . icon($ic) . $l . '</a>';
-  return '<div class="chats">' . ($w ? $a('wa', wa($w, $text), 'chat', 'WhatsApp') : '') . ($i ? $a('ig', 'https://ig.me/m/' . $i, 'camera', 'Instagram') : '') . '</div>';
+  return '<div class="chats">' . ($w ? $a('wa', wa($w, $text), 'phonechat', 'WhatsApp') : '') . ($i ? $a('ig', 'https://ig.me/m/' . $i, 'camera', 'Instagram') : '') . '</div>';
 }
 /** Is the shop open right now, in shop time? */
 function hours(): array {
@@ -146,11 +146,11 @@ function icon(string $n): string {
     'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
     'grid' => '<circle cx="7.5" cy="7.5" r="3.5"/><circle cx="16.5" cy="7.5" r="3.5"/><circle cx="7.5" cy="16.5" r="3.5"/><circle cx="16.5" cy="16.5" r="3.5"/>',
     'user' => '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
-    'bag' => '<path d="M5.5 8.500h13l1 10a2 2 0 0 1-2 2.200h-11a2 2 0 0 1-2-2.200z"/><path d="M8.5 11V7.500a3.5 3.5 0 0 1 7 0V11"/>',
+    'bag' => '<path d="M5.5 8.5h13l1 10a2 2 0 0 1-2 2.2h-11a2 2 0 0 1-2-2.2z"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
     'back' => '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', 'next' => '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'close' => '<path d="M6 6l12 12M18 6 6 18"/>', 'plus' => '<path d="M12 5v14M5 12h14"/>', 'minus' => '<path d="M5 12h14"/>',
-    'search' => '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 'truck' => '<path d="M3 6.500h11v10H3zM14 10h4l3 3.200v3.300h-7"/><circle cx="7.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/>',
-    'scale' => '<path d="M5 9h14l1.5 11h-17z"/><circle cx="12" cy="6" r="2.5"/>', 'clock' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', 'check' => '<path d="m5 12.5 4.5 4.500L19 7.5"/>',
-    'camera' => '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><path d="M16.6 7.4h.01"/>', 'orders' => '<path d="M6 3.500h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.500h6M9 12.500h6"/>', 'gear' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 'chat' => '<path d="M4 19.5 5.3 15.600A8 8 0 1 1 8.4 18.700z"/>', 'watch' => '<circle cx="12" cy="12" r="5.5"/><path d="M9 7 9.7 3h4.600L15 7M9 17l.7 4h4.600L15 17M12 9.500V12l1.5 1"/>', 'shirt' => '<path d="m8.5 4-5 3 2 4 2-1v10h9V10l2 1 2-4-5-3a3.5 3.5 0 0 1-7 0z"/>', 'gym' => '<path d="M3 10v4M6 7.500v9M18 7.500v9M21 10v4M6 12h12"/>', 'glasses' => '<circle cx="6.5" cy="13.5" r="3.5"/><circle cx="17.5" cy="13.5" r="3.5"/><path d="M10 13a2.2 2.2 0 0 1 4 0M3 13l2-6M21 13l-2-6"/>',
+    'search' => '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 'truck' => '<path d="M3 6.5h11v10H3zM14 10h4l3 3.2v3.3h-7"/><circle cx="7.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/>',
+    'scale' => '<path d="M5 9h14l1.5 11h-17z"/><circle cx="12" cy="6" r="2.5"/>', 'clock' => '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>', 'check' => '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+    'mail' => '<rect x="3.5" y="5.5" width="17" height="13" rx="3"/><path d="m4.5 8 7.5 5.5L19.5 8"/>', 'phonechat' => '<path d="M4 20l1.3-4.1A8.3 8.3 0 1 1 8.2 18.8z"/><path d="M9.2 8.3c-.6.5-.8 1.3-.4 2.3.8 2 2.4 3.7 4.5 4.5 1 .4 1.8.2 2.3-.4l.2-1.1-1.9-1-.9.8c-1-.5-1.8-1.3-2.3-2.3l.8-.9-1-1.9z"/>', 'camera' => '<rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3.8"/><path d="M16.6 7.4h.01"/>', 'orders' => '<path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z"/><path d="M9 8.5h6M9 12.5h6"/>', 'gear' => '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', 'chat' => '<path d="M4 19.5 5.3 15.6A8 8 0 1 1 8.4 18.7z"/>', 'watch' => '<circle cx="12" cy="12" r="5.5"/><path d="M9 7 9.7 3h4.6L15 7M9 17l.7 4h4.6L15 17M12 9.5V12l1.5 1"/>', 'shirt' => '<path d="m8.5 4-5 3 2 4 2-1v10h9V10l2 1 2-4-5-3a3.5 3.5 0 0 1-7 0z"/>', 'gym' => '<path d="M3 10v4M6 7.5v9M18 7.5v9M21 10v4M6 12h12"/>', 'glasses' => '<circle cx="6.5" cy="13.5" r="3.5"/><circle cx="17.5" cy="13.5" r="3.5"/><path d="M10 13a2.2 2.2 0 0 1 4 0M3 13l2-6M21 13l-2-6"/>',
   ];
   return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
@@ -158,7 +158,7 @@ function cat_icon(string $slug): string { foreach (['watch' => 'watch', 'bag' =>
 /** The shop's logo, or its name if the shop is renamed. */
 function logo(): string { $n = setting('shop_name', 'Smartjewelry'); return strcasecmp($n, 'Smartjewelry') ? e($n) : '<img src="' . asset('assets/logo.svg') . '" alt="' . e($n) . '" width="159" height="40">'; }
 /** The chat helper's face: a small smiling watch. */
-function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-hidden="true"><g class="strap"><path d="M23 15 25 4.500Q32 2.5 39 4.500L41 15ZM23 49l2 10.500q7 2 14 0L41 49Z"/></g><rect class="crown" x="51" y="28" width="7" height="8" rx="3"/><circle class="rim" cx="32" cy="32" r="21"/><circle class="face" cx="32" cy="32" r="16.5"/><g class="cheek"><circle cx="22.5" cy="36.5" r="2.6"/><circle cx="41.5" cy="36.5" r="2.6"/></g><g class="eyes"><ellipse cx="26" cy="30.5" rx="2.5" ry="3.3"/><ellipse cx="38" cy="30.5" rx="2.5" ry="3.3"/></g><path class="smile" d="M27.5 37.500q4.5 4.5 9 0"/></svg>'; }
+function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-hidden="true"><g class="strap"><path d="M23 15 25 4.5Q32 2.5 39 4.5L41 15ZM23 49l2 10.5q7 2 14 0L41 49Z"/></g><rect class="crown" x="51" y="28" width="7" height="8" rx="3"/><circle class="rim" cx="32" cy="32" r="21"/><circle class="face" cx="32" cy="32" r="16.5"/><g class="cheek"><circle cx="22.5" cy="36.5" r="2.6"/><circle cx="41.5" cy="36.5" r="2.6"/></g><g class="eyes"><ellipse cx="26" cy="30.5" rx="2.5" ry="3.3"/><ellipse cx="38" cy="30.5" rx="2.5" ry="3.3"/></g><path class="smile" d="M27.5 37.5q4.5 4.5 9 0"/></svg>'; }
 /** Everything the chat helper needs to answer from live shop data. */
 function bot_data(): array {
   $h = hours(); $w = preg_replace('/\D/', '', setting('whatsapp'));

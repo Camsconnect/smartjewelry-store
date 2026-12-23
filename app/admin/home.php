@@ -1,7 +1,7 @@
 <?php $todo = [];
 if (setting('shipping_confirmed') !== '1') $todo[] = ['Check your delivery fees', 'The fees in the shop are examples. Customers see them as estimates until you check them.', 'admin/delivery', 'shipping_confirmed'];
 if (setting('weights_confirmed') !== '1') $todo[] = ['Check product weights', 'Weights are estimates. They change the shipping fee.', 'admin/products', 'weights_confirmed'];
-if (!setting('policy_returns')) $todo[] = ['Write your return policy', 'The page says it is being finalised until you add it.', 'admin/policies', ''];
+if (setting('policies_confirmed') !== '1') $todo[] = ['Check your policies', 'Returns, delivery and privacy use template wording. Change anything that is not true for your shop.', 'admin/policies', 'policies_confirmed'];
 if (!setting('whatsapp')) $todo[] = ['Add your WhatsApp number', 'Customers can then send you their order in one tap.', 'admin/settings', ''];
 if (!ig()) $todo[] = ['Add your Instagram username', 'Customers can then order by Instagram message.', 'admin/settings', ''];
 if (!setting('email')) $todo[] = ['Add an email for new orders', 'You get an email each time someone orders.', 'admin/settings', '']; ?>

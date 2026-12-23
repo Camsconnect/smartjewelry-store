@@ -105,7 +105,7 @@ if ($s1 === 'customers') {
 }
 
 if ($s1 === 'policies') {
-  if ($post) { foreach (POLICIES as $k => $l) set_setting("policy_$k", str_replace("\r", '', $in("policy_$k", 6000))); flash('Policies saved.'); redirect('admin/policies'); }
+  if ($post) { foreach (POLICIES as $k => $l) set_setting("policy_$k", str_replace("\r", '', $in("policy_$k", 6000))); set_setting('policies_confirmed', '1'); flash('Policies saved.'); redirect('admin/policies'); }
   admin('policies', 'Policies');
 }
 
@@ -135,7 +135,7 @@ if ($s1 === 'settings') {
       foreach (['shop_name' => $in('shop_name', 60) ?: 'Smartjewelry', 'whatsapp' => $in('whatsapp', 30), 'instagram' => $in('instagram', 120), 'email' => $em, 'payments' => $in('payments', 600), 'open_time' => $t('open_time', '08:00'), 'close_time' => $t('close_time', '16:00'), 'open_days' => implode(',', $days)] as $k => $v) set_setting($k, $v);
       flash('Settings saved.');
     }
-    if ($do === 'confirm') { $k = $in('key'); if (in_array($k, ['shipping_confirmed', 'weights_confirmed'], true)) { set_setting($k, '1'); flash('Marked as checked.'); } redirect('admin'); }
+    if ($do === 'confirm') { $k = $in('key'); if (in_array($k, ['shipping_confirmed', 'weights_confirmed', 'policies_confirmed'], true)) { set_setting($k, '1'); flash('Marked as checked.'); } redirect('admin'); }
     if ($do === 'cat') { $n = $in('name', 80); if ($i = (int)$in('id')) { if (isset($_POST['remove'])) { q('DELETE FROM categories WHERE id=?', [$i]); flash('Category deleted. Its products are still in the shop.'); } elseif ($n) { q('UPDATE categories SET name=? WHERE id=?', [$n, $i]); flash('Category saved.'); } } elseif ($n) { q('INSERT INTO categories (name,slug,sort) VALUES (?,?,99)', [$n, slugify($n, 'categories')]); flash('Category added.'); } }
     if ($do === 'pass') {
       $a = row('SELECT * FROM admins WHERE id=?', [$_SESSION['admin']]); $new = (string)($_POST['new'] ?? '');
