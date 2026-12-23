@@ -252,7 +252,11 @@ function send_mail(string $to, string $subject, string $text, string $btn, strin
   $shop = setting('shop_name', 'Smartjewelry'); $host = preg_replace('/^www\.|:\d+$/', '', parse_url(full_url(''), PHP_URL_HOST)); $from = config()['mail_from'] ?? "no-reply@$host";
   $html = '<div style="background:#FBEADD;padding:32px 16px;font-family:Georgia,serif;color:#17130F"><div style="max-width:460px;margin:auto;background:#fff;border-radius:24px;padding:32px 28px"><p style="font-size:26px;margin:0 0 18px">' . e($shop) . '</p><p style="font:16px/1.55 Arial,sans-serif;margin:0 0 24px">' . nl2br(e($text)) . '</p><a href="' . e($link) . '" style="display:inline-block;background:#8F6A50;color:#fff;text-decoration:none;font:bold 16px Arial,sans-serif;padding:15px 28px;border-radius:26px">' . e($btn) . '</a><p style="font:13px/1.5 Arial,sans-serif;color:#6B6259;margin:24px 0 0">If the button does not open, copy this address into your browser:<br>' . e($link) . '</p></div></div>';
   if ($log = config()['mail_log'] ?? '') return (bool)file_put_contents($log, json_encode([$to, $subject, $link]) . "\n", FILE_APPEND);
-  return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', chunk_split(base64_encode($html)), implode("\r\n", ['MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', 'From: "' . preg_replace('/[^\w .-]/', '', $shop) . '" <' . $from . '>'] + (setting('email') ? [9 => 'Reply-To: ' . setting('email')] : [])), '-f' . $from);
+  $subj = '=?UTF-8?B?' . base64_encode($subject) . '?='; $body = chunk_split(base64_encode($html));
+  $head = ['MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64']; if (setting('email')) $head[] = 'Reply-To: ' . setting('email');
+  if (@mail($to, $subj, $body, implode("\r\n", [...$head, 'From: "' . preg_replace('/[^\w .-]/', '', $shop) . '" <' . $from . '>']), '-f' . $from)) return true;
+  // The host refuses senders on its free addresses, so fall back to the server's own sender until the shop has its own domain.
+  return @mail($to, $subj, $body, implode("\r\n", $head));
 }
 /** Make a one-time link. Only its hash is stored. */
 function make_link(int $cid, string $kind, int $hours): string { $t = bin2hex(random_bytes(24)); q('DELETE FROM links WHERE expires<?', [time() - 30 * 86400]); q('INSERT INTO links (hash,customer_id,kind,expires) VALUES (?,?,?,?)', [hash('sha256', $t), $cid, $kind, time() + $hours * 3600]); return full_url("account/$kind/$t"); }
