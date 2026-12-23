@@ -98,6 +98,16 @@
     if (/\b(how much|fees?|cost|price|charge\w*|rates?|areas?|where do you)\b/.test(t) && !/\bmy\b/.test(t)) return { text: `${fees(D.areas)}\n\n${small()}` };
     want = 'area'; return { text: `Yes, we deliver to ${areaList()}. Which area or town are you in?`, chips: D.areas.slice(0, 5).filter(a => !/other/i.test(a.name)).map(a => ({ t: a.name })) };
   }
+  // Things people often ask a shop like this for, with common misspellings. Once the shop adds one, the normal search finds it.
+  const GOODS = [
+    ['necklaces', /\b(neck ?lac\w*|neck ?les+\w*|neck ?lase?s?|neck chains?|chains?|pendants?|chokers?)\b/], ['earrings', /\b(ear ?rings?|earing\w*|studs|hoops)\b/], ['bracelets', /\b(brac\w*l[ei]t+e?s?|braslet\w*|bangles?|wristbands?)\b/], ['anklets', /\b(anklets?|ankle chains?)\b/],
+    ['rings', /\b(rings|(engagement|wedding|gold|silver|diamond) ring|a ring|ring (size|sizes))\b/], ['jewellery sets', /\b(jewel\w* sets?)\b/], ['wallets', /\b(wallets?|walets?|card ?holders?)\b/], ['belts', /\b(belts?)\b/], ['perfume', /\b(perfumes?|parfum\w*|colognes?|fragrances?|body sprays?)\b/],
+    ['shoes', /\b(shoes?|sneakers?|heels|sandals?|boots?|slides|tackies)\b/], ['hats', /\b(hats?|caps?|beanies?)\b/], ['phones', /\b(cell ?phones?|smart ?phones?|iphones?|phones)\b/], ['earphones', /\b(ear ?phones?|ear ?buds?|ear ?pods?|air ?pods?|head ?phones?)\b/], ['wall clocks', /\b(clocks?)\b/], ['backpacks', /\b(back ?packs?|satchels?|suitcases?)\b/]
+  ];
+  const list = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0] || '';
+  const stocked = () => D.cats.filter(c => D.products.some(p => p.cat === c && !p.out));
+  const none = what => { const c = stocked(), a = PERSON(`We don't have ${what} in the shop right now.${c.length ? ` We have ${list(c.map(x => x.toLowerCase()))}.` : ''}`); return { ...a, chips: [...c.slice(0, 4).map(x => ({ t: x })), ...a.chips], miss: true } };
+  const goods = t => { const g = GOODS.find(([, re]) => re.test(t)); return g && !D.products.some(p => g[1].test((p.name + ' ' + p.cat).toLowerCase())) ? none(g[0]) : null };
   // A product the question names, even roughly.
   function named(t, loose) {
     const common = /^(watch|watches|sunglasses|bags?|sunglass|glasses|mini|digital|sport|smart)$/, weak = /^(gold|silver|black|white|green|pink|blue|brown|oval|steel|rose|clear|case|two|tone|dress|time|dual|half|rim|fade|bar|oversized|clear-case)$/, cat = D.cats.find(c => words(t).some(w => near(stem(SAME[w] || w), stem(c.toLowerCase().split(' ')[0])))), ws = words(t).map(w => SAME[w] === 'sunglasses' || SAME[w] === 'watches' ? SAME[w] : w), sc = D.products.map(p => { const n = words(p.name).filter(w => w.length > 2 && !common.test(w)), m = n.filter(w => ws.some(k => near(stem(k), stem(w)))), h = m.length; return { p, h: cat && p.cat !== cat || (m.every(w => weak.test(w)) && h < n.length) ? 0 : h, s: h / (n.length || 1) } }).sort((a, b) => b.h - a.h || b.s - a.s);
@@ -129,11 +139,15 @@
     if (/deliver|shipping|ship\b|courier|transport|postage/.test(t) || /\b(come|bring|send|get)\b.*\b(it|them|this)?\b.*\b(to|in|at)\b.*\b(my|me)\b/.test(t) || D.areas.some(a => t === a.name.toLowerCase()) || (words(t).length < 4 && place(t) && !place(t).abroad)) return ship(t);
     if (/\b(pay|payment|payments|ecocash|cash|card|visa|mastercard|innbucks|swipe|zipit)\b/.test(t)) return { text: D.pays.length ? `You can pay with ${D.pays.join(', ')}. You choose at checkout.` : 'You pay nothing on the website. The shop contacts you after you order and arranges payment.' };
     if (/\b(account|sign up|signup|register|log ?in|password)\b/.test(t)) return { text: 'You can log in or create an account here. You can also order without one.', chips: [{ t: 'Your account', href: base + '/account' }] };
+    if (ideas.includes('terms')) return human("I don't have a confirmed answer on paying in parts.", true);
+    if (!/\bstraps?\b/.test(t)) { const g = goods(t); if (g) return g }
     { const p = named(t, /\b(about|tell|detail\w*|describe|info\w*|spec\w*|feature\w*|how much|price|cost|available|in stock|do you have|have you got)\b/.test(t)); if (p && !/how.*(order|buy)/.test(t)) return tell(p) }
     if (/how.*(order|buy)|place an order|checkout/.test(t)) return { text: 'Add pieces to your bag, open the bag, then tap "Go to checkout". Enter your address, check the total and place the order. You don\'t need an account.', chips: [{ t: 'Browse the shop', href: base + '/shop' }] };
     if (!/\b(my|e-?mail|web|website|person|someone|human|talk|speak)\b/.test(t) && (/\b(located|location|address|directions|physical shop)\b/.test(t) || (ideas.includes('place') && !sense(raw).more.length))) return D.addr ? { text: `You can find us at ${D.addr}\n\n${NOW()}${D.hours.days ? ` We're open ${D.hours.days}, ${D.hours.time}.` : ''}`, chips: [{ t: 'Open in Maps', href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(D.addr) }, { t: 'Do you deliver?' }] } : human(`I don't have the shop's address yet.${D.areas.length ? ` You can order here, and we deliver to ${areaList()}.` : ' You can order here at any time.'}`, true);
     if (/\b(talk|speak|contact|whatsapp|instagram|phone|call|person|human|agent|someone|number|email|manager|owner)\b/.test(t)) return PERSON(`${NOW()}${D.email ? ` You can email ${D.email}.` : ''}`);
-    return pick(t) || human("Sorry, I don't understand your question yet.", true);
+    const found = pick(t); if (found) return found;
+    const x = sense(raw), what = x.more.join(' '); if (!x.ideas.length && what && x.more.length < 4 && /\b(do you|have you|you guys|u) (have|sell|stock|got|do)\b|\b(looking for|i want|i need|any)\b/.test(t)) return none(`"${what.slice(0, 40)}"`);
+    return human("Sorry, I don't understand your question yet.", true);
   }
 
   /* ---------- Drawing ---------- */
