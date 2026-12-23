@@ -4,3 +4,4 @@
 <label class="sw" title="Show in shop"><input type="checkbox" data-toggle="<?= $p['id'] ?>"<?= $p['visible'] ? ' checked' : '' ?> aria-label="Show <?= e($p['name']) ?> in the shop"><i></i></label></li><?php endforeach ?></ul></div>
 <nav class="pgnav" data-pgnav aria-label="Product pages" hidden></nav><p class="hint">The switch shows or hides a product in the shop.</p>
 <a class="panel go" href="<?= url('admin/homepage') ?>"><span><b>Choose what shows on the home page</b></span><?= icon('next') ?></a>
+<a class="panel go" href="<?= url('admin/wholesale') ?>"><span><b>Wholesale prices</b><small>What the chatbot tells people who buy in bulk.</small></span><?= icon('next') ?></a>

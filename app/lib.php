@@ -8,6 +8,15 @@ function data_dir(): string { static $d; if (!$d) { $d = dirname(realpath($_SERV
 function config(): ?array { $f = dirname(data_dir()) . '/shop-config.php'; return is_file($f) ? require $f : null; }
 function drop_image(string $path): void { if (preg_match('~^uploads/[a-f0-9]{16}\.webp$~', $path)) @unlink(data_dir() . '/' . $path); }
 
+/** Who each starting product suits. The shop can change these on each product. */
+const SUITS = [
+  'Reward green sport watch' => 'sporty people who like a bold colour, for the gym, weekends and everyday wear', 'Torch smartwatch' => 'outdoor and tough jobs, camping, and anyone who likes gadgets',
+  'Poedagar octagon dual-time watch' => 'people who like a bold, luxury look, and anyone who follows two time zones', 'Twist-lock mini handbag' => 'classic, dressy outfits, parties and dates, and as a gift',
+  'Gold oval sunglasses' => 'a simple retro look, for everyday wear', 'Tortoiseshell shield sunglasses' => 'a bold retro look, for driving and sunny days',
+  'Curren two-tone dress watch' => 'people who like something classic, for the office, weddings and formal outfits', 'Forsining skeleton watch' => 'people who love how watches work, and a classic look that starts a conversation',
+  'Pink oversized sunglasses' => 'a bold, fun look, for parties and photos', 'Binbond digital steel watch' => 'a simple retro look, for everyday wear', 'Poedagar rose gold chronograph' => 'a classic, luxury look, for the office, parties and as a gift',
+  'Lighter watch with compass' => 'outdoor trips, camping, and anyone who likes gadgets', 'Naviforce clear-case chronograph' => 'a sporty, modern look with bold colour, for everyday wear', 'Smart audio sunglasses' => 'anyone who likes gadgets, for walking and travel',
+  'Rimless blue fade sunglasses' => 'a bold party look, for festivals and photos', 'Gold bar half-rim sunglasses' => 'a classic look with a luxury touch, for everyday wear and driving'];
 const POLICIES = ['returns' => 'Return policy', 'delivery' => 'Delivery', 'privacy' => 'Privacy policy'];
 
 function base(): string { static $b; return $b ??= rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/'); }
@@ -37,7 +46,7 @@ function set_setting(string $k, string $v): void { q('INSERT INTO settings (k,v)
 
 /** Bring a shop that was set up with an older version up to date. Runs once, and keeps everything the shop has saved. */
 function upgrade(): void {
-  $from = (int)setting('schema', '1'); if ($from >= 3) return;
+  $from = (int)setting('schema', '1'); if ($from >= 4) return;
   $add = function (string $t, string $c, string $def): void { if (!in_array($c, array_column(rows("SHOW COLUMNS FROM $t"), 'Field'), true)) db()->exec("ALTER TABLE $t ADD COLUMN $c $def"); };
   $add('products', 'cost', 'DECIMAL(10,2) NULL'); $add('order_items', 'cost', 'DECIMAL(10,2) NULL'); $add('faqs', 'also', "VARCHAR(1500) NOT NULL DEFAULT ''");
   db()->exec("CREATE TABLE IF NOT EXISTS updates (id INT AUTO_INCREMENT PRIMARY KEY, what VARCHAR(120) NOT NULL, detail TEXT NOT NULL, who VARCHAR(60) NOT NULL DEFAULT '', sent TINYINT NOT NULL DEFAULT 0, at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -49,7 +58,15 @@ function upgrade(): void {
     q("UPDATE areas SET name='Harare CBD' WHERE id=?", [$a[0]['id']]); q('UPDATE areas SET base_fee=8, sort=3 WHERE id=?', [$a[1]['id']]);
     q("INSERT INTO areas (name,kind,base_fee,km,eta,sort) VALUES ('Harare suburbs','flat',4,0,'',1),('Chitungwiza','km',0,25,'',2)");
   }
-  set_setting('schema', '3'); setting('!');
+  if ($from < 4) {
+    $add('products', 'wholesale', 'DECIMAL(10,2) NULL'); $add('products', 'suits', "VARCHAR(300) NOT NULL DEFAULT ''");
+    db()->exec("CREATE TABLE IF NOT EXISTS chats (id INT AUTO_INCREMENT PRIMARY KEY, token CHAR(40) NOT NULL UNIQUE, name VARCHAR(80) NOT NULL, phone VARCHAR(40) NOT NULL, topic VARCHAR(200) NOT NULL DEFAULT '', unread TINYINT NOT NULL DEFAULT 1, done TINYINT NOT NULL DEFAULT 0, alerted_at DATETIME NULL, last_at DATETIME NOT NULL, created_at DATETIME NOT NULL, INDEX(last_at)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"); db()->exec("CREATE TABLE IF NOT EXISTS chat_messages (id INT AUTO_INCREMENT PRIMARY KEY, chat_id INT NOT NULL, who VARCHAR(10) NOT NULL, text VARCHAR(1000) NOT NULL, at DATETIME NOT NULL, INDEX(chat_id), FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+    foreach (['ws_on' => '0', 'ws_min' => '10', 'ws_off' => '', 'ws_note' => ''] as $k => $v) q('INSERT IGNORE INTO settings (k,v) VALUES (?,?)', [$k, $v]);
+    foreach (SUITS as $n => $t) q("UPDATE products SET suits=? WHERE name=? AND suits=''", [$t, $n]);
+    $say = 'If you ask for a person in the chat, we keep your name, number and messages so the shop can reply.'; if (!str_contains(setting('policy_privacy'), $say)) set_setting('policy_privacy', str_replace('so the shop can add an answer.', "so the shop can add an answer. $say", setting('policy_privacy')));
+  }
+  if (setting('updates_email') === '') set_setting('updates_email', 'info@camsnett.online');
+  set_setting('schema', '4'); setting('!');
 }
 
 /** Sales by day from confirmed, sent and delivered orders, without delivery fees. Profit only counts pieces whose cost is known. */
@@ -61,6 +78,11 @@ function sales_days(string $from, string $to): array {
 function sales_sum(array $days): array { $t = ['sales' => 0.0, 'profit' => 0.0, 'qty' => 0, 'nocost' => 0]; foreach ($days as $d) foreach ($t as $k => $_) $t[$k] += $d[$k]; return $t; }
 /** The target for a month (Y-m). A month without its own keeps the one before it. */
 function target(string $ym): float { $v = val("SELECT v FROM settings WHERE k LIKE 'target\\_%' AND k<=? ORDER BY k DESC LIMIT 1", ["target_$ym"]); return $v === false ? 0.0 : (float)$v; }
+
+/** Wholesale price of a product: its own price, or the shop's percentage off. */
+function ws_price(array $p): ?float { if (setting('ws_on') !== '1') return null; if ($p['wholesale'] !== null) return (float)$p['wholesale']; $o = (float)setting('ws_off'); return $o > 0 ? round($p['price'] * (1 - $o / 100), 2) : null; }
+/** A phone number for wa.me links. Local numbers get Zimbabwe's code. */
+function intl(string $n): string { $d = preg_replace('/\D/', '', $n); return str_starts_with($d, '00') ? substr($d, 2) : (str_starts_with($d, '0') ? '263' . substr($d, 1) : $d); }
 
 /** Keep a record of what the shop confirmed, and email it to the web team if an address is set. */
 function report(string $what, string $detail): bool {
@@ -191,7 +213,7 @@ function save_image(string $src): array {
 
 function icon(string $n): string {
   $p = [
-    'chart' => '<path d="M4 20h16"/><path d="M7 16v-4M12 16V6M17 16V9"/>', 'box' => '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', 'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
+    'msg' => '<path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H11l-5 4v-4.05A2.5 2.5 0 0 1 4 13.5z"/><path d="M8 8.5h8M8 11.5h5"/>', 'chart' => '<path d="M4 20h16"/><path d="M7 16v-4M12 16V6M17 16V9"/>', 'box' => '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', 'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
     'grid' => '<circle cx="7.5" cy="7.5" r="3.5"/><circle cx="16.5" cy="7.5" r="3.5"/><circle cx="7.5" cy="16.5" r="3.5"/><circle cx="16.5" cy="16.5" r="3.5"/>',
     'user' => '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
     'bag' => '<path d="M5.5 8.5h13l1 10a2 2 0 0 1-2 2.2h-11a2 2 0 0 1-2-2.2z"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
@@ -214,8 +236,8 @@ function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-h
 function bot_data(): array {
   $h = hours(); $w = preg_replace('/\D/', '', setting('whatsapp'));
   return ['name' => setting('bot_name', 'Ticky'), 'shop' => setting('shop_name'), 'hours' => $h, 'wa' => $w, 'ig' => ig(), 'email' => setting('email'), 'returns' => setting('policy_returns') !== '', 'pays' => array_values(array_filter(array_map('trim', explode("\n", setting('payments'))))), 'estimate' => setting('shipping_confirmed') !== '1',
-    'weight' => weight_rule(), 'areas' => array_map(fn($a) => ['name' => $a['name'], 'fee' => fee_text($a), 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => array_map(fn($f) => ['q' => array_values(array_filter(array_map('trim', [$f['question'], ...explode("\n", $f['also'])]))), 'a' => $f['answer']], rows('SELECT * FROM faqs ORDER BY id')),
-    'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
+    'weight' => weight_rule(), 'ws' => setting('ws_on') === '1' ? ['min' => (int)setting('ws_min', '10'), 'note' => setting('ws_note')] : null, 'areas' => array_map(fn($a) => ['name' => $a['name'], 'fee' => fee_text($a), 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => array_map(fn($f) => ['q' => array_values(array_filter(array_map('trim', [$f['question'], ...explode("\n", $f['also'])]))), 'a' => $f['answer']], rows('SELECT * FROM faqs ORDER BY id')),
+    'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'suits' => $p['suits'], 'ws' => ws_price($p), 'left' => $p['stock'] !== null && $p['stock'] <= 3 ? (int)$p['stock'] : null, 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
 }
 /** Full web address of a page, taken from the address the shop is open on right now. Moving to a new domain needs no change. */
 function full_url(string $p): string {

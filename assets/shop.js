@@ -167,4 +167,7 @@
   }
   const mine = $('[data-mine]'); if (mine) { const o = store.get('orders'); mine.innerHTML = o.map(x => `<li><a href="${esc(x.u)}"><span>${esc(x.n)}</span><span>${esc(x.t)}</span></a></li>`).join(''); $('[data-nomine]').hidden = !!o.length }
   hearts(); count();
+
+  // Checkout: put the log in choice away when someone orders as a guest.
+  const who = $('[data-who]'); if (who) { const gone = () => { who.hidden = true; try { sessionStorage.setItem('sj-guest', 1) } catch {} }; let g; try { g = sessionStorage.getItem('sj-guest') } catch {} if (g) who.hidden = true; $('[data-skip]', who).onclick = () => { gone(); document.getElementById('f-name').focus() } }
 })();

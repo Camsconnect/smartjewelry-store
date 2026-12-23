@@ -1,0 +1,5 @@
+<a class="up" href="<?= url('admin/messages') ?>"><?= icon('back') ?>Messages</a>
+<div class="acts top0"><a class="small" href="<?= e(wa(intl($c['phone']), 'Hello ' . $c['name'] . ', this is ' . setting('shop_name') . '. ')) ?>" target="_blank" rel="noopener"><?= icon('phonechat') ?>&nbsp;WhatsApp <?= e($c['phone']) ?></a><form method="post"><?= csrf_field() ?><button class="small" name="do" value="done">Finished</button></form></div>
+<div class="thread" data-thread="<?= $c['id'] ?>" aria-live="polite"><?php foreach ($list as $m): ?><p class="t-<?= e($m['who']) ?>" data-id="<?= $m['id'] ?>"><?php if ($m['who'] === 'bot'): ?><small>Chatbot</small><?php endif ?><?= e($m['text']) ?></p><?php endforeach ?></div>
+<form method="post" class="replybar"><?= csrf_field() ?><input type="hidden" name="do" value="reply"><textarea name="text" rows="1" placeholder="Type your reply" aria-label="Your reply" maxlength="1000" required></textarea><button class="btn">Send</button></form>
+<form method="post"><?= csrf_field() ?><button class="danger" name="do" value="delete" data-sure="1">Delete this chat</button></form>

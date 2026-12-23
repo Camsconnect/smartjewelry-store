@@ -1,7 +1,7 @@
 <section class="wrap co"><div class="cohead"><a class="round" href="<?= url('shop') ?>" data-back aria-label="Back"><?= icon('back') ?></a><h1>Checkout</h1></div>
 <div class="empty" data-coempty hidden><h2>Your bag is empty</h2><p>Add a piece, then come back to check out.</p><a class="btn" href="<?= url('shop') ?>">Browse the shop</a></div>
 <form id="order" novalidate hidden<?php if ($me): ?> data-me="<?= e(json_encode(['name' => $me['name'], 'email' => $me['email'], 'phone' => $me['phone'], 'address' => $me['address'], 'suburb' => $me['suburb'], 'city' => $me['city'], 'area' => $me['area_id']])) ?>"<?php endif ?>><div class="fields">
-  <?php if (!$me): ?><p class="hint tip">Have an account? <a href="<?= url('account/login?next=checkout') ?>">Log in</a> to fill this in faster. You don't need one to order.</p><?php endif ?>
+  <?php if (!$me): ?><div class="who" data-who><p><b>Have an account?</b> Log in and we fill this in for you.</p><a class="btn line" href="<?= url('account/login?next=checkout') ?>">Log in</a><button class="btn" type="button" data-skip>Skip and order as a guest</button></div><?php endif ?>
   <fieldset><legend>Your details</legend>
     <label for="f-name">Full name</label><input id="f-name" name="name" autocomplete="name" required>
     <label for="f-phone">Phone or WhatsApp number</label><input id="f-phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" required>

@@ -1,0 +1,4 @@
+<p class="intro">When the chatbot can't help, customers can ask for a person. Their chats arrive here<?= setting('email') ? ', and you get an email' : '' ?>.</p>
+<?php if (!setting('email')): ?><a class="panel go" href="<?= url('admin/settings') ?>"><span><b>Get an email when someone needs help</b><small>Add your email in Settings.</small></span><?= icon('next') ?></a><?php endif ?>
+<?php if (!$list): ?><p class="none">No chats yet.</p><?php endif ?>
+<ul class="list"><?php foreach ($list as $c): ?><li><a href="<?= url('admin/messages/' . $c['id']) ?>"><span><b><?= e($c['name']) ?></b><small><?= e(mb_strimwidth((string)$c['last'], 0, 60, '…')) ?></small></span><span class="end"><small><?= date(date('Y-m-d') === substr($c['last_at'], 0, 10) ? 'H:i' : 'j M', strtotime($c['last_at'])) ?></small><?php if ($c['unread']): ?><em class="st new">Waiting</em><?php elseif ($c['done']): ?><em class="st">Finished</em><?php endif ?></span></a></li><?php endforeach ?></ul>

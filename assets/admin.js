@@ -20,6 +20,15 @@
   }
   // A box with a mistake on another page is brought into view before the browser points at it.
   addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.cs input, [data-find]')) e.preventDefault() });
+  $$('[data-idea]').forEach(b => b.onclick = () => { const d = $('details.area'), f = $('form', d); d.open = true; f.elements.question.value = b.textContent; f.elements.answer.focus() });
+  // New orders and chats show up while the dashboard is open.
+  if ($('[data-badge]')) { const name = document.title; const ping = async () => { if (document.hidden) return; try { const r = await fetch(B.base + '/admin/ping'); if (!r.ok || r.redirected) return; const d = await r.json(); $$('[data-badge]').forEach(b => { b.textContent = d[b.dataset.badge]; b.hidden = !d[b.dataset.badge] }); document.title = (d.messages + d.orders ? `(${d.messages + d.orders}) ` : '') + name } catch {} }; setInterval(ping, 20000); document.addEventListener('visibilitychange', ping) }
+  const th = $('[data-thread]');
+  if (th) {
+    scrollTo(0, document.body.scrollHeight); const box = $('.replybar textarea'); box.oninput = () => { box.style.height = 'auto'; box.style.height = Math.min(160, box.scrollHeight + 3) + 'px' };
+    box.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer:fine)').matches) { e.preventDefault(); box.form.requestSubmit() } };
+    setInterval(async () => { if (document.hidden) return; const last = $$('p[data-id]', th).at(-1)?.dataset.id || 0; try { const r = await fetch(`${B.base}/admin/messages/${th.dataset.thread}?after=${last}`); if (!r.ok || r.redirected) return; for (const m of await r.json()) { const p = document.createElement('p'); p.className = 't-' + m.who; p.dataset.id = m.id; p.textContent = m.text; th.append(p); p.scrollIntoView({ block: 'center', behavior: 'smooth' }) } } catch {} }, 5000);
+  }
   // Delivery: show only the box each choice needs, and the fee it makes.
   const rates = $('[data-rates]');
   if (rates) {

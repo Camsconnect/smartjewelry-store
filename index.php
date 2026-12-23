@@ -25,6 +25,9 @@ try {
   if ($seg[0] === 'account') { require __DIR__ . '/app/account.php'; exit; }
 
   if ($path === 'api/bot' && !$post) json(bot_data());
+  if ($path === 'api/chat' && $post) require __DIR__ . '/app/chat.php';
+  if ($path === 'robots.txt') { header('Content-Type: text/plain'); $b = base(); exit("User-agent: *\n" . implode('', array_map(fn($x) => "Disallow: $b/$x\n", ['admin', 'account', 'api', 'checkout', 'order', 'saved'])) . "\nSitemap: " . full_url('sitemap.xml') . "\n"); }
+  if ($path === 'sitemap.xml') { header('Content-Type: application/xml'); echo '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'; foreach (['', 'shop', ...array_map(fn($p) => 'product/' . $p['slug'], rows('SELECT slug FROM products WHERE visible=1 ORDER BY id')), ...array_map(fn($k) => "policy/$k", array_keys(POLICIES))] as $u) echo '<url><loc>' . e(full_url($u)) . '</loc></url>'; exit('</urlset>'); }
   // Questions the helper could not answer are kept so the shop can teach it.
   if ($path === 'api/ask' && $post) {
     $t = mb_substr(trim((string)((json_decode(file_get_contents('php://input'), true) ?: [])['q'] ?? '')), 0, 200);
@@ -72,14 +75,14 @@ try {
     $spot = fn(string $k) => array_values(array_filter(array_map(fn($i) => $by[$i] ?? null, picks($k)), fn($p) => $p && !sold_out($p)));
     // Nothing chosen yet: show the newest pieces, so the page is never empty.
     $free = array_values(array_filter($all, fn($p) => !sold_out($p))); $dial = $spot('dial') ?: array_slice($free, 0, 6); $deck = $spot('wall') ?: array_slice($free, 6, 8);
-    page('home', ['title' => setting('shop_name') . ': watches, bags and sunglasses delivered', 'dial' => $dial, 'deck' => $deck, 'all' => $all, 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
+    page('home', ['title' => setting('shop_name') . ': watches, sunglasses and bags in Zimbabwe', 'dial' => $dial, 'deck' => $deck, 'all' => $all, 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
   }
-  if ($path === 'shop') page('shop', ['title' => 'Shop everything', 'all' => products('p.visible=1'), 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
+  if ($path === 'shop') page('shop', ['title' => 'Watches, sunglasses and bags', 'desc' => 'Shop watches, sunglasses and handbags online in Zimbabwe. See prices, choose your area and get it delivered.', 'all' => products('p.visible=1'), 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
   if ($seg[0] === 'product' && isset($seg[1])) {
     if ($p = products('p.visible=1 AND p.slug=?', [$seg[1]])[0] ?? null)
-      page('product', ['title' => $p['name'], 'desc' => $p['description'], 'p' => $p, 'areas' => areas(), 'more' => products('p.visible=1 AND p.id<>? AND p.category_id<=>?', [$p['id'], $p['category_id']], 'ORDER BY p.featured DESC, RAND() LIMIT 4')]);
+      page('product', ['title' => $p['name'] . ', ' . preg_replace('/\.00$/', '', money($p['price'])), 'desc' => mb_strimwidth($p['description'] . ' ' . money($p['price']) . ', delivered in Zimbabwe.', 0, 158, '…'), 'p' => $p, 'areas' => areas(), 'more' => products('p.visible=1 AND p.id<>? AND p.category_id<=>?', [$p['id'], $p['category_id']], 'ORDER BY p.featured DESC, RAND() LIMIT 4')]);
   }
-  if ($seg[0] === 'policy' && isset(POLICIES[$seg[1] ?? ''])) page('policy', ['title' => POLICIES[$seg[1]], 'k' => $seg[1], 'areas' => areas()]);
+  if ($seg[0] === 'policy' && isset(POLICIES[$seg[1] ?? ''])) page('policy', ['title' => POLICIES[$seg[1]], 'desc' => ['returns' => 'How to return or exchange something you bought.', 'delivery' => 'Delivery areas, fees and what to expect when your order arrives.', 'privacy' => 'What we collect when you order, and how we use it.'][$seg[1]], 'k' => $seg[1], 'areas' => areas()]);
   if ($path === 'saved') page('saved', ['title' => 'Saved', 'all' => products('p.visible=1')]);
   if ($path === 'checkout') page('checkout', ['title' => 'Checkout', 'me' => customer(), 'areas' => areas(), 'pays' => array_filter(array_map('trim', explode("\n", setting('payments'))))]);
   if ($seg[0] === 'order' && isset($seg[1]) && ($o = row('SELECT * FROM orders WHERE token=?', [$seg[1]]))) page('order', ['title' => 'Order SJ-' . (1000 + $o['id']), 'o' => $o, 'items' => rows('SELECT * FROM order_items WHERE order_id=?', [$o['id']])]);

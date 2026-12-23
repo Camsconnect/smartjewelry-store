@@ -2,7 +2,7 @@
 // Dashboard: login, products, orders, delivery, settings.
 $s1 = $seg[1] ?? ''; $id = (int)($seg[2] ?? 0);
 header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
-function admin(string $file, string $title, array $v = []): never { echo view('admin/shell', $v + ['title' => $title, 'file' => $file, 'body' => $file === 'login' ? '' : view("admin/$file", $v), 'fresh' => $file === 'login' ? 0 : (int)val("SELECT COUNT(*) FROM orders WHERE status='new'")]); exit; }
+function admin(string $file, string $title, array $v = []): never { echo view('admin/shell', $v + ['title' => $title, 'file' => $file, 'body' => $file === 'login' ? '' : view("admin/$file", $v), 'fresh' => $file === 'login' ? 0 : (int)val("SELECT COUNT(*) FROM orders WHERE status='new'"), 'unread' => $file === 'login' ? 0 : (int)val('SELECT COUNT(*) FROM chats WHERE unread=1')]); exit; }
 $in = fn(string $k, int $n = 250) => mb_substr(trim((string)($_POST[$k] ?? '')), 0, $n);
 $num = fn(string $k) => ($x = str_replace([',', '$', ' '], '', (string)($_POST[$k] ?? ''))) === '' ? null : (is_numeric($x) && $x >= 0 && $x < 1000000 ? (float)$x : false);
 if ($post && !csrf_ok()) { flash($_POST || !($_SERVER['CONTENT_LENGTH'] ?? 0) ? 'The page expired before saving. Try again.' : 'Those photos are too large to send together. Add fewer at a time.'); redirect($s1 === 'login' || empty($_SESSION['admin']) ? 'admin/login' : implode('/', array_slice($seg, 0, 3))); }
@@ -21,9 +21,37 @@ if ($s1 === 'login') {
   admin('login', 'Log in', ['err' => $err]);
 }
 if (!empty($_SESSION['admin']) && time() - ($_SESSION['admin_at'] ?? 0) > 43200) unset($_SESSION['admin']);
-if (!empty($_SESSION['admin'])) $_SESSION['admin_at'] = time();
+if (!empty($_SESSION['admin']) && $s1 !== 'ping' && !isset($_GET['after'])) $_SESSION['admin_at'] = time();
 if (empty($_SESSION['admin']) || !row('SELECT id FROM admins WHERE id=?', [$_SESSION['admin']])) redirect('admin/login');
 if ($s1 === 'logout' && $post) { session_destroy(); redirect('admin/login'); }
+
+if ($s1 === 'ping') json(['orders' => (int)val("SELECT COUNT(*) FROM orders WHERE status='new'"), 'messages' => (int)val('SELECT COUNT(*) FROM chats WHERE unread=1')]);
+
+if ($s1 === 'messages') {
+  if ($id && ($c = row('SELECT * FROM chats WHERE id=?', [$id]))) {
+    if ($post) {
+      $do = $_POST['do'] ?? '';
+      if ($do === 'reply' && ($t = $in('text', 1000)) !== '') { q('INSERT INTO chat_messages (chat_id,who,text,at) VALUES (?,?,?,?)', [$id, 'shop', $t, date('Y-m-d H:i:s')]); q('UPDATE chats SET unread=0, done=0, last_at=? WHERE id=?', [date('Y-m-d H:i:s'), $id]); }
+      if ($do === 'done') { q('UPDATE chats SET done=1, unread=0 WHERE id=?', [$id]); flash('Chat marked as finished.'); redirect('admin/messages'); }
+      if ($do === 'delete') { q('DELETE FROM chats WHERE id=?', [$id]); flash('Chat deleted.'); redirect('admin/messages'); }
+      redirect("admin/messages/$id");
+    }
+    q('UPDATE chats SET unread=0 WHERE id=?', [$id]);
+    if (isset($_GET['after'])) json(rows('SELECT id,who,text FROM chat_messages WHERE chat_id=? AND id>? ORDER BY id', [$id, (int)$_GET['after']]));
+    admin('message', $c['name'], ['c' => $c, 'list' => rows('SELECT * FROM chat_messages WHERE chat_id=? ORDER BY id', [$id])]);
+  }
+  admin('messages', 'Messages', ['list' => rows("SELECT c.*, (SELECT text FROM chat_messages WHERE chat_id=c.id ORDER BY id DESC LIMIT 1) last FROM chats c ORDER BY unread DESC, done, last_at DESC LIMIT 200")]);
+}
+
+if ($s1 === 'wholesale') {
+  if ($post) {
+    $m = $num('ws_min'); $o = $num('ws_off');
+    if ($m === false || $o === false || $o >= 100) flash('Enter numbers only, such as 10 pieces or 15 percent.');
+    else { set_setting('ws_on', isset($_POST['ws_on']) ? '1' : '0'); set_setting('ws_min', (string)max(1, (int)($m ?? 10))); set_setting('ws_off', $o === null ? '' : (string)$o); set_setting('ws_note', $in('ws_note', 600)); flash('Wholesale saved. The chatbot uses it now.'); }
+    redirect('admin/wholesale');
+  }
+  admin('wholesale', 'Wholesale', ['list' => products()]);
+}
 
 if ($s1 === '') {
   $m = date('Y-m-01 00:00:00');
@@ -63,10 +91,10 @@ if ($s1 === 'products') {
     $p = $id ? (products('p.id=?', [$id])[0] ?? null) : null; if ($id && !$p) redirect('admin/products');
     $errs = [];
     if ($post) {
-      $d = ['name' => $in('name', 140), 'category_id' => (int)$in('category_id') ?: null, 'price' => $num('price'), 'old_price' => $num('old_price'), 'description' => $in('description', 4000), 'weight' => $num('weight'), 'cost' => $num('cost'), 'stock' => $num('stock'), 'option_name' => $in('option_name', 40), 'option_values' => $in('option_values', 500), 'shipping_note' => $in('shipping_note', 300), 'featured' => (int)(isset($_POST['dial']) || isset($_POST['wall'])), 'visible' => (int)isset($_POST['visible'])];
+      $d = ['name' => $in('name', 140), 'category_id' => (int)$in('category_id') ?: null, 'price' => $num('price'), 'old_price' => $num('old_price'), 'description' => $in('description', 4000), 'weight' => $num('weight'), 'cost' => $num('cost'), 'wholesale' => $num('wholesale'), 'suits' => $in('suits', 300), 'stock' => $num('stock'), 'option_name' => $in('option_name', 40), 'option_values' => $in('option_values', 500), 'shipping_note' => $in('shipping_note', 300), 'featured' => (int)(isset($_POST['dial']) || isset($_POST['wall'])), 'visible' => (int)isset($_POST['visible'])];
       if ($d['name'] === '') $errs[] = 'Give the product a name.';
       if (!is_float($d['price'])) $errs[] = 'Enter a price, such as 24 or 24.50.';
-      foreach (['old_price' => 'old price', 'weight' => 'weight', 'cost' => 'cost', 'stock' => 'stock'] as $k => $l) if ($d[$k] === false) $errs[] = "Enter the $l as a number, or leave it empty.";
+      foreach (['old_price' => 'old price', 'weight' => 'weight', 'cost' => 'cost', 'wholesale' => 'wholesale price', 'stock' => 'stock'] as $k => $l) if ($d[$k] === false) $errs[] = "Enter the $l as a number, or leave it empty.";
       if ($d['stock'] !== null && $d['stock'] !== false) $d['stock'] = (int)$d['stock'];
       $ups = []; $files = $_FILES['photos'] ?? null;
       if (!$errs && $files) foreach ($files['tmp_name'] as $k => $t) { if ($files['error'][$k] === UPLOAD_ERR_NO_FILE) continue; if ($files['error'][$k] || !is_uploaded_file($t)) { $errs[] = e($files['name'][$k]) . ' did not upload. It may be too large.'; continue; } try { $ups[] = save_image($t); } catch (Throwable $x) { $errs[] = $files['name'][$k] . ': ' . $x->getMessage(); } }
