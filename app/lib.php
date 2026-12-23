@@ -37,18 +37,42 @@ function set_setting(string $k, string $v): void { q('INSERT INTO settings (k,v)
 
 /** Bring a shop that was set up with an older version up to date. Runs once, and keeps everything the shop has saved. */
 function upgrade(): void {
-  if ((int)setting('schema', '1') >= 2) return;
-  $has = array_column(rows('SHOW COLUMNS FROM areas'), 'Field');
-  if (!in_array('kind', $has, true)) db()->exec("ALTER TABLE areas ADD COLUMN kind VARCHAR(10) NOT NULL DEFAULT 'flat' AFTER name");
-  if (!in_array('km', $has, true)) db()->exec('ALTER TABLE areas ADD COLUMN km DECIMAL(7,1) NOT NULL DEFAULT 0 AFTER base_fee');
+  $from = (int)setting('schema', '1'); if ($from >= 3) return;
+  $add = function (string $t, string $c, string $def): void { if (!in_array($c, array_column(rows("SHOW COLUMNS FROM $t"), 'Field'), true)) db()->exec("ALTER TABLE $t ADD COLUMN $c $def"); };
+  $add('products', 'cost', 'DECIMAL(10,2) NULL'); $add('order_items', 'cost', 'DECIMAL(10,2) NULL'); $add('faqs', 'also', "VARCHAR(1500) NOT NULL DEFAULT ''");
+  db()->exec("CREATE TABLE IF NOT EXISTS updates (id INT AUTO_INCREMENT PRIMARY KEY, what VARCHAR(120) NOT NULL, detail TEXT NOT NULL, who VARCHAR(60) NOT NULL DEFAULT '', sent TINYINT NOT NULL DEFAULT 0, at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+  $add('areas', 'kind', "VARCHAR(10) NOT NULL DEFAULT 'flat'"); $add('areas', 'km', 'DECIMAL(7,1) NOT NULL DEFAULT 0');
   foreach (['ship_per_km' => '0.20', 'ship_min' => '2', 'ship_kg' => '5', 'ship_extra' => '1'] as $k => $v) q('INSERT IGNORE INTO settings (k,v) VALUES (?,?)', [$k, $v]);
   // Only the untouched example areas are replaced with the newer examples.
   $a = rows('SELECT id,name,base_fee FROM areas ORDER BY id');
-  if (setting('shipping_confirmed') !== '1' && count($a) === 2 && $a[0]['name'] === 'Harare' && (float)$a[0]['base_fee'] === 2.0 && $a[1]['name'] === 'Other towns in Zimbabwe' && (float)$a[1]['base_fee'] === 4.0) {
+  if ($from < 2 && setting('shipping_confirmed') !== '1' && count($a) === 2 && $a[0]['name'] === 'Harare' && (float)$a[0]['base_fee'] === 2.0 && $a[1]['name'] === 'Other towns in Zimbabwe' && (float)$a[1]['base_fee'] === 4.0) {
     q("UPDATE areas SET name='Harare CBD' WHERE id=?", [$a[0]['id']]); q('UPDATE areas SET base_fee=8, sort=3 WHERE id=?', [$a[1]['id']]);
     q("INSERT INTO areas (name,kind,base_fee,km,eta,sort) VALUES ('Harare suburbs','flat',4,0,'',1),('Chitungwiza','km',0,25,'',2)");
   }
-  set_setting('schema', '2'); setting('!');
+  set_setting('schema', '3'); setting('!');
+}
+
+/** Sales by day from confirmed, sent and delivered orders, without delivery fees. Profit only counts pieces whose cost is known. */
+function sales_days(string $from, string $to): array {
+  $r = rows("SELECT DATE(o.created_at) d, SUM(i.price*i.qty) sales, SUM(IF(COALESCE(i.cost,p.cost) IS NULL,0,(i.price-COALESCE(i.cost,p.cost))*i.qty)) profit, SUM(i.qty) qty, SUM(IF(COALESCE(i.cost,p.cost) IS NULL,i.qty,0)) nocost
+    FROM orders o JOIN order_items i ON i.order_id=o.id LEFT JOIN products p ON p.id=i.product_id WHERE o.status IN ('confirmed','sent','delivered') AND o.created_at>=? AND o.created_at<? GROUP BY DATE(o.created_at)", [$from, $to]);
+  return array_column($r, null, 'd');
+}
+function sales_sum(array $days): array { $t = ['sales' => 0.0, 'profit' => 0.0, 'qty' => 0, 'nocost' => 0]; foreach ($days as $d) foreach ($t as $k => $_) $t[$k] += $d[$k]; return $t; }
+/** The target for a month (Y-m). A month without its own keeps the one before it. */
+function target(string $ym): float { $v = val("SELECT v FROM settings WHERE k LIKE 'target\\_%' AND k<=? ORDER BY k DESC LIMIT 1", ["target_$ym"]); return $v === false ? 0.0 : (float)$v; }
+
+/** Keep a record of what the shop confirmed, and email it to the web team if an address is set. */
+function report(string $what, string $detail): bool {
+  $who = (string)val('SELECT username FROM admins WHERE id=?', [$_SESSION['admin'] ?? 0]); $to = setting('updates_email');
+  $ok = $to !== '' && send_mail($to, setting('shop_name', 'Smartjewelry') . ': ' . $what, "$what\n\n$detail\n\nConfirmed by $who on " . date('j M Y, H:i') . '.', 'Open the dashboard', full_url('admin/updates'));
+  q('INSERT INTO updates (what,detail,who,sent,at) VALUES (?,?,?,?,?)', [$what, $detail, $who, (int)$ok, date('Y-m-d H:i:s')]); return $ok;
+}
+/** What the shop has set right now, in words, for each thing it can confirm. */
+function confirm_text(string $k): array {
+  if ($k === 'shipping_confirmed') return ['Delivery fees are right', implode("\n", array_map(fn($a) => $a['name'] . ': ' . fee_text($a) . ($a['kind'] === 'km' ? ' (' . +$a['km'] . ' km)' : ''), areas())) . "\n\nPrice per km: " . money(setting('ship_per_km')) . "\nLowest distance fee: " . money(setting('ship_min')) . "\nCovers up to: " . kg(setting('ship_kg')) . "\nEach extra kg: " . money(setting('ship_extra'))];
+  if ($k === 'weights_confirmed') return ['Product weights are right', implode("\n", array_map(fn($p) => $p['name'] . ': ' . ($p['weight'] === null ? 'no weight' : kg($p['weight'])), rows('SELECT name,weight FROM products ORDER BY name')))];
+  return ['Policies are right', implode("\n\n", array_map(fn($x, $l) => mb_strtoupper($l) . "\n" . setting("policy_$x"), array_keys(POLICIES), POLICIES))];
 }
 
 function csrf(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(16)); }
@@ -167,7 +191,7 @@ function save_image(string $src): array {
 
 function icon(string $n): string {
   $p = [
-    'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
+    'chart' => '<path d="M4 20h16"/><path d="M7 16v-4M12 16V6M17 16V9"/>', 'box' => '<path d="M4 8l8-4 8 4v8l-8 4-8-4z"/><path d="M4 8l8 4 8-4M12 12v8"/>', 'more' => '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>', 'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
     'grid' => '<circle cx="7.5" cy="7.5" r="3.5"/><circle cx="16.5" cy="7.5" r="3.5"/><circle cx="7.5" cy="16.5" r="3.5"/><circle cx="16.5" cy="16.5" r="3.5"/>',
     'user' => '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
     'bag' => '<path d="M5.5 8.5h13l1 10a2 2 0 0 1-2 2.2h-11a2 2 0 0 1-2-2.2z"/><path d="M8.5 11V7.5a3.5 3.5 0 0 1 7 0V11"/>',
@@ -190,7 +214,7 @@ function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-h
 function bot_data(): array {
   $h = hours(); $w = preg_replace('/\D/', '', setting('whatsapp'));
   return ['name' => setting('bot_name', 'Ticky'), 'shop' => setting('shop_name'), 'hours' => $h, 'wa' => $w, 'ig' => ig(), 'email' => setting('email'), 'returns' => setting('policy_returns') !== '', 'pays' => array_values(array_filter(array_map('trim', explode("\n", setting('payments'))))), 'estimate' => setting('shipping_confirmed') !== '1',
-    'weight' => weight_rule(), 'areas' => array_map(fn($a) => ['name' => $a['name'], 'fee' => fee_text($a), 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => rows('SELECT question q, answer a FROM faqs ORDER BY id'),
+    'weight' => weight_rule(), 'areas' => array_map(fn($a) => ['name' => $a['name'], 'fee' => fee_text($a), 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => array_map(fn($f) => ['q' => array_values(array_filter(array_map('trim', [$f['question'], ...explode("\n", $f['also'])]))), 'a' => $f['answer']], rows('SELECT * FROM faqs ORDER BY id')),
     'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
 }
 /** Full web address of a page, taken from the address the shop is open on right now. Moving to a new domain needs no change. */

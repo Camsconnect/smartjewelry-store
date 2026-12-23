@@ -4,7 +4,7 @@
 // Products sit on pages you swipe, instead of one long list.
   const pager = $('[data-pager]');
   if (pager) {
-    const all = $$('li', pager), find = $('[data-find]'), nav = $('[data-pgnav]'), PER = Math.max(4, Math.min(10, Math.floor((innerHeight - 330) / 96))), key = 'sj-prodpage'; let n = 1, at = 0;
+    const all = $$('li', pager), find = $('[data-find]'), nav = $('[data-pgnav]'), PER = Math.max(4, Math.min(10, Math.floor((innerHeight - 330) / 96))), key = pager.dataset.pager || 'sj-prodpage'; let n = 1, at = 0;
     const icon = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
     const paint = () => { $$('ul', pager).forEach((u, i) => u.inert = i !== at); $('.no', nav).textContent = `Page ${at + 1} of ${n}`; $('[data-prev]', nav).disabled = at === 0; $('[data-next]', nav).disabled = at === n - 1; $$('i', nav).forEach((d, i) => d.classList.toggle('on', i === at)); try { if (!find.value) sessionStorage.setItem(key, at) } catch {} };
     const go = (i, smooth = true) => pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'instant' });
@@ -18,6 +18,8 @@
     nav.onclick = e => { const b = e.target.closest('button'); if (b) go(at + ('next' in b.dataset ? 1 : -1)) }; find.oninput = () => build(); addEventListener('resize', () => go(at, false));
     let s = 0; try { s = +sessionStorage.getItem(key) || 0 } catch {} build(s);
   }
+  // A box with a mistake on another page is brought into view before the browser points at it.
+  addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches?.('.cs input, [data-find]')) e.preventDefault() });
   // Delivery: show only the box each choice needs, and the fee it makes.
   const rates = $('[data-rates]');
   if (rates) {

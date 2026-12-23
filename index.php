@@ -56,7 +56,7 @@ try {
     $o += ['token' => bin2hex(random_bytes(16)), 'idem' => $idem, 'area_name' => $qt['area'], 'weight' => $qt['weight'], 'subtotal' => $qt['subtotal'], 'shipping' => $qt['shipping'], 'total' => $qt['total'], 'estimate' => (int)$qt['estimate'], 'customer_id' => customer()['id'] ?? null, 'created_at' => date('Y-m-d H:i:s')];
     q('INSERT INTO orders (' . implode(',', array_keys($o)) . ') VALUES (' . implode(',', array_fill(0, count($o), '?')) . ')', array_values($o)); $id = (int)db()->lastInsertId();
     foreach ($qt['lines'] as $l) {
-      q('INSERT INTO order_items (order_id,product_id,name,opt,price,qty) VALUES (?,?,?,?,?,?)', [$id, $l['id'], $l['name'], $l['opt'] ? trim($l['optName'] . ' ' . $l['opt']) : '', $l['price'], $l['qty']]);
+      q('INSERT INTO order_items (order_id,product_id,name,opt,price,qty,cost) VALUES (?,?,?,?,?,?,(SELECT cost FROM products WHERE id=?))', [$id, $l['id'], $l['name'], $l['opt'] ? trim($l['optName'] . ' ' . $l['opt']) : '', $l['price'], $l['qty'], $l['id']]);
       q('UPDATE products SET stock=stock-? WHERE id=? AND stock IS NOT NULL', [$l['qty'], $l['id']]);
     }
     db()->commit(); hit('order');

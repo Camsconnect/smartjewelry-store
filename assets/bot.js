@@ -16,6 +16,32 @@
   const near = (a, b) => { if (a === b) return true; if (a.length < 5 || Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, d = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue } if (++d > 1) return false; if (a[i + 1] === b[j] && a[i] === b[j + 1]) { i += 2; j += 2 } else if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++ } } return d + (a.length - i) + (b.length - j) <= 1 };
   const stem = w => w.length > 4 ? w.replace(/(es|s)$/, '') : w;
   const keys = t => words(t).filter(w => !STOP.has(w) && !/^\$?\d/.test(w));
+  // Different words for the same idea, so "what is your address" finds the answer to "where are you located".
+  const IDEAS = [
+    ['track', /\b(track\w*|where.{0,25}(order|parcel|package)|(order|parcel|package).{0,20}(status|arriv\w*|coming))\b/],
+    ['place', /\b(where|loca\w+|adr?dress\w*|direction\w*|situated|based|branch\w*|kupi|ndekupi|which (street|road|building|mall|town|city)|find you|visit|physical (shop|store))\b/],
+    ['back', /\b(return\w*|refund\w*|exchang\w*|swap\w*|(send|bring|take|give).{0,12}back|money back)\b/],
+    ['cover', /\b(warr?ant\w*|guarant\w*|gaurant\w*)\b/], ['send', /\b(deliver\w*|shipping|ship|ships|shipped|courier\w*|transport\w*|postage)\b/],
+    ['terms', /\b(lay ?by\w*|instal\w*|credit|deposit|pay (it )?(later|slowly|off|bit by bit))\b/], ['pay', /\b(pay|pays|paying|payment\w*|ecocash|innbucks|cash|card|visa|mastercard|swipe|zipit|bank transfer)\b/],
+    ['hours', /\b(open|opens|opening|close|closes|closed|closing|hours|what time)\b/], ['reach', /\b(phone|call|contact\w*|cell|telephone|whatsapp|phone number)\b/],
+    ['fix', /\b(repair\w*|fix|fixes|fixing|broken|service|replace.{0,10}(battery|strap))\b/], ['real', /\b(genuine|original\w*|authentic|fake|real|replica)\b/], ['water', /\b(water ?proof|water ?resist\w*|swim\w*|shower|get wet)\b/],
+    ['bulk', /\b(wholesale|bulk|resell\w*|in quantity|many pieces)\b/], ['custom', /\b(engrav\w*|custom\w*|personali[sz]\w*)\b/], ['wrap', /\b(gift ?wrap\w*|wrap\w*|gift box|packag(e|ed|ing) as a gift)\b/], ['size', /\b(size|sizes|sizing|measure\w*|fit|fits|adjust\w*)\b/], ['jobs', /\b(job|jobs|vacanc\w*|hiring|employ\w*)\b/], ['off', /\b(discount\w*|promo\w*|special offer\w*|on sale|sale)\b/]
+  ];
+  const TYPO = 'where located location address directions return refund exchange warranty guarantee delivery courier payment repair genuine original waterproof wholesale engraving discount'.split(' ');
+  function sense(t) {
+    t = words(t).map(w => w.replace(/\.+$/, '')).map(w => w.length < 5 || STOP.has(w) ? w : TYPO.find(x => near(w, x)) || w).join(' ');
+    const ideas = []; let rest = ' ' + t + ' '; for (const [n, re] of IDEAS) if (re.test(rest)) { ideas.push(n); rest = rest.replace(new RegExp(re.source, 'g'), ' ') }
+    if (ideas.includes('terms') && ideas.includes('pay')) ideas.splice(ideas.indexOf('pay'), 1);
+    return { ideas, more: keys(rest).filter(w => !/^(shop|store|please|located|guys|its|there|here|item|items|something|anything|exactly|still|also|if|be|when|accept|take|offer|get|got|allow\w*|possible)$/.test(w)).map(w => SAME[w] || w) };
+  }
+  // How well a question matches one the shop wrote, from 0 to 1. Ideas count double.
+  function match(mine, theirs) {
+    const m = sense(mine), t = sense(theirs), all = m.ideas.length * 2 + m.more.length; if (!all) return 0;
+    if (t.ideas.some(i => !m.ideas.includes(i))) return 0;
+    if (m.ideas.includes('place') && t.more.some(w => D.products.some(p => words(p.name + ' ' + p.cat).some(x => near(stem(x), stem(w)))) && !m.more.some(x => near(stem(x), stem(w))))) return 0;
+    const got = m.ideas.filter(i => t.ideas.includes(i)).length * 2 + m.more.filter(w => t.more.some(x => near(stem(x), stem(w)))).length, extra = t.more.filter(w => !m.more.some(x => near(stem(x), stem(w)))).length;
+    return got / all - extra * .04;
+  }
   const CONTACT = () => D.wa ? [{ t: 'WhatsApp the shop', wa: 1 }] : D.ig ? [{ t: 'Message on Instagram', href: 'https://ig.me/m/' + D.ig }] : [];
   const START = () => [{ t: 'Help me pick a gift' }, { t: 'Watches under $30' }, { t: 'Delivery fees' }, { t: 'Are you open?' }];
 
@@ -49,7 +75,7 @@
   function answer(raw) {
     const t = raw.toLowerCase().trim(), ks = keys(raw), human = (text, miss) => ({ text: text + (CONTACT().length ? ' You can ask the shop directly.' : D.email ? ` You can email ${D.email}.` : ''), chips: [...CONTACT(), ...(miss ? START().slice(1, 3) : [])], miss });
     // Answers the shop wrote come first.
-    let best = null; for (const f of D.faqs) { const q = keys(f.q); if (!q.length) continue; const s = q.filter(w => ks.some(k => near(stem(k), stem(w)))).length / q.length; if (s >= .6 && (!best || s > best.s)) best = { s, a: f.a } } if (best) return { text: best.a };
+    let best = null; for (const f of D.faqs) for (const q of f.q) { const n = match(q, raw); if (n >= .58 && (!best || n > best.s)) best = { s: n, a: f.a } } if (best) return { text: best.a };
     if (/^(hi|hello|hey|hie|heyy*|yo|good (morning|afternoon|evening|day)|mhoro\w*|makadii|makadini|maswera\w*|mangwanani|masikati|salibonani|sawubona)\b/.test(t) && ks.length < 4 && !/\d/.test(t)) return { text: `Hello! I'm ${D.name}. Ask me about products, prices or delivery.`, chips: START() };
     if (/\b(thanks?|thank you|thx|ndatenda|maita|tatenda|siyabonga)\b/.test(t)) return { text: "You're welcome! Enjoy your shopping." };
     if (/\b(bye|goodbye|see you)\b/.test(t)) return { text: 'Bye for now. Come back any time.' };
