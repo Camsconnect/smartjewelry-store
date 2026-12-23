@@ -1,6 +1,6 @@
 /* Night sky behind the login forms, for the shop and the dashboard. */
 .night{position:relative;isolation:isolate;overflow:hidden;overflow:clip;min-height:100svh;background:#0D0806;color:#FBF1E9;--d:min(50vw,25svh,280px);display:flex;flex-direction:column;align-items:center;padding:calc(84px + var(--d) + 18px) 16px 128px}
-.sky,.stars{position:absolute;inset:0}.sky{z-index:-1;overflow:hidden}.stars{inset:-6%;background-size:cover;background-position:58% 40%;animation:drift 90s ease-in-out infinite alternate}
+.sky,.stars{position:absolute;inset:0}.sky{z-index:-1;overflow:hidden}.stars{inset:-6%;background-image:url(sky.webp);background-size:cover;background-position:58% 40%;animation:drift 90s ease-in-out infinite alternate}
 .sky::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(13,8,6,.35),rgba(13,8,6,0) 22%,rgba(13,8,6,.15) 45%,rgba(13,8,6,.82))}
 @keyframes drift{to{transform:scale(1.09) translate3d(-2.2%,1.4%,0)}}
 .planet{position:absolute;z-index:1;top:84px;left:50%;width:var(--d);height:var(--d);margin-left:calc(var(--d)/-2);animation:rise 1.5s cubic-bezier(.16,.9,.25,1) backwards}
