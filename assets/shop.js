@@ -148,6 +148,7 @@
   const form = $('#order');
   if (form) {
     let kept = {}; try { kept = JSON.parse(localStorage.getItem('sj-me')) || {} } catch {}
+    if (form.dataset.me) for (const [k, v] of Object.entries(JSON.parse(form.dataset.me))) if (v) kept[k] = v;
     ['name', 'phone', 'email', 'address', 'suburb', 'city'].forEach(k => { if (kept[k]) form.elements[k].value = kept[k] }); if (kept.area) { const r = $(`input[name=area][value="${+kept.area}"]`); if (r) r.checked = true }
     $$('input[name=area]').forEach(r => r.addEventListener('change', price));
     let idem = crypto.randomUUID ? crypto.randomUUID() : Date.now() + '-' + Math.random().toString(36).slice(2);

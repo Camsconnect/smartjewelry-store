@@ -145,7 +145,7 @@ function icon(string $n): string {
   $p = [
     'home' => '<path d="M4 10.5 12 4l8 6.5V19a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z"/><path d="M12 16v4"/>',
     'grid' => '<circle cx="7.5" cy="7.5" r="3.5"/><circle cx="16.5" cy="7.5" r="3.5"/><circle cx="7.5" cy="16.5" r="3.5"/><circle cx="16.5" cy="16.5" r="3.5"/>',
-    'heart' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
+    'user' => '<circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.7-6 7.5-6s6.7 2 7.5 6"/>', 'heart' => '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/>',
     'bag' => '<path d="M5.5 8.500h13l1 10a2 2 0 0 1-2 2.200h-11a2 2 0 0 1-2-2.200z"/><path d="M8.5 11V7.500a3.5 3.5 0 0 1 7 0V11"/>',
     'back' => '<path d="m14.5 5.5-6.5 6.5 6.5 6.5"/>', 'next' => '<path d="m9.5 5.5 6.5 6.5-6.5 6.5"/>', 'close' => '<path d="M6 6l12 12M18 6 6 18"/>', 'plus' => '<path d="M12 5v14M5 12h14"/>', 'minus' => '<path d="M5 12h14"/>',
     'search' => '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>', 'truck' => '<path d="M3 6.500h11v10H3zM14 10h4l3 3.200v3.300h-7"/><circle cx="7.5" cy="17.5" r="1.9"/><circle cx="17" cy="17.5" r="1.9"/>',
@@ -166,6 +166,23 @@ function bot_data(): array {
     'areas' => array_map(fn($a) => ['name' => $a['name'], 'base' => (float)$a['base_fee'], 'kg' => (float)$a['per_kg'], 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => rows('SELECT question q, answer a FROM faqs ORDER BY id'),
     'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
 }
+/** Full web address of a page, taken from the address the shop is open on right now. Moving to a new domain needs no change. */
+function full_url(string $p): string {
+  $h = strtolower($_SERVER['HTTP_HOST'] ?? ''); if (!preg_match('/^[a-z0-9.-]+(:\d+)?$/', $h)) $h = 'localhost';
+  return (is_https() ? 'https' : 'http') . '://' . $h . url($p);
+}
+/** One plain, button-led email. */
+function send_mail(string $to, string $subject, string $text, string $btn, string $link): bool {
+  $shop = setting('shop_name', 'Smartjewelry'); $host = preg_replace('/^www\.|:\d+$/', '', parse_url(full_url(''), PHP_URL_HOST)); $from = config()['mail_from'] ?? "no-reply@$host";
+  $html = '<div style="background:#FBEADD;padding:32px 16px;font-family:Georgia,serif;color:#17130F"><div style="max-width:460px;margin:auto;background:#fff;border-radius:24px;padding:32px 28px"><p style="font-size:26px;margin:0 0 18px">' . e($shop) . '</p><p style="font:16px/1.55 Arial,sans-serif;margin:0 0 24px">' . nl2br(e($text)) . '</p><a href="' . e($link) . '" style="display:inline-block;background:#8F6A50;color:#fff;text-decoration:none;font:bold 16px Arial,sans-serif;padding:15px 28px;border-radius:26px">' . e($btn) . '</a><p style="font:13px/1.5 Arial,sans-serif;color:#6B6259;margin:24px 0 0">If the button does not open, copy this address into your browser:<br>' . e($link) . '</p></div></div>';
+  if ($log = config()['mail_log'] ?? '') return (bool)file_put_contents($log, json_encode([$to, $subject, $link]) . "\n", FILE_APPEND);
+  return @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', chunk_split(base64_encode($html)), implode("\r\n", ['MIME-Version: 1.0', 'Content-Type: text/html; charset=utf-8', 'Content-Transfer-Encoding: base64', 'From: "' . preg_replace('/[^\w .-]/', '', $shop) . '" <' . $from . '>'] + (setting('email') ? [9 => 'Reply-To: ' . setting('email')] : [])), '-f' . $from);
+}
+/** Make a one-time link. Only its hash is stored. */
+function make_link(int $cid, string $kind, int $hours): string { $t = bin2hex(random_bytes(24)); q('DELETE FROM links WHERE expires<?', [time() - 30 * 86400]); q('INSERT INTO links (hash,customer_id,kind,expires) VALUES (?,?,?,?)', [hash('sha256', $t), $cid, $kind, time() + $hours * 3600]); return full_url("account/$kind/$t"); }
+function find_link(string $t, string $kind): ?array { return row('SELECT l.*, c.email, c.verified_at FROM links l JOIN customers c ON c.id=l.customer_id WHERE l.hash=? AND l.kind=?', [hash('sha256', $t), $kind]); }
+/** The signed-in customer, if there is one. Changing the password signs out other devices. */
+function customer(): ?array { static $c = false; if ($c === false) { $c = empty($_SESSION['cust']) ? null : row('SELECT * FROM customers WHERE id=? AND verified_at IS NOT NULL', [$_SESSION['cust']]); if ($c && !hash_equals(substr($c['pass'], -16), (string)($_SESSION['ck'] ?? ''))) $c = null; } return $c; }
 /** Watch-bezel tick marks, used behind products. */
 function bezel(int $n = 120): string {
   $s = '<svg class="bezel" viewBox="-100 -100 200 200" aria-hidden="true"><circle r="99" /><circle r="84" />';

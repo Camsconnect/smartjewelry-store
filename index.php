@@ -7,7 +7,10 @@ if (preg_match('~^uploads/[a-f0-9]{16}\.webp$~', $path)) {
   header('Content-Type: image/webp'); header('Cache-Control: public, max-age=31536000, immutable'); header('Content-Length: ' . filesize($f)); readfile($f); exit;
 }
 if (!is_file(data_dir() . '/installed')) { http_response_code(503); exit('This shop is being set up. Check back soon.'); }
-session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => is_https(), 'path' => base() . '/']);
+session_set_cookie_params(['lifetime' => 2592000, 'httponly' => true, 'samesite' => 'Lax', 'secure' => is_https(), 'path' => base() . '/']);
+// Sessions live with the shop's own data, so customers stay signed in for 30 days.
+$sd = data_dir() . '/sessions'; if (is_dir($sd) || @mkdir($sd, 0700)) session_save_path($sd);
+ini_set('session.gc_maxlifetime', '2592000'); ini_set('session.gc_probability', '1'); ini_set('session.gc_divisor', '200');
 session_name('shop'); session_start();
 $seg = explode('/', $path); $post = $_SERVER['REQUEST_METHOD'] === 'POST';
 
@@ -17,6 +20,8 @@ try {
   if ($seg[0] === 'admin') { require __DIR__ . '/app/admin/admin.php'; exit; }
 
   if ($path === 'api/quote' && $post) { $in = json_decode(file_get_contents('php://input'), true) ?: []; json(quote((array)($in['items'] ?? []), (int)($in['area'] ?? 0))); }
+
+  if ($seg[0] === 'account') { require __DIR__ . '/app/account.php'; exit; }
 
   if ($path === 'api/bot' && !$post) json(bot_data());
   // Questions the helper could not answer are kept so the shop can teach it.
@@ -47,7 +52,7 @@ try {
     if ($bad) { db()->rollBack(); json(['fields' => $bad], 422); }
     if (!$qt['lines']) { db()->rollBack(); json(['error' => 'Your bag is empty. The items may have sold out.'], 409); }
     if ($qt['changed'] || abs($qt['total'] - (float)($in['total'] ?? 0)) > 0.004) { db()->rollBack(); json(['error' => 'Prices or stock changed while you were here. Check the new total, then place the order again.', 'refresh' => 1], 409); }
-    $o += ['token' => bin2hex(random_bytes(16)), 'idem' => $idem, 'area_name' => $qt['area'], 'weight' => $qt['weight'], 'subtotal' => $qt['subtotal'], 'shipping' => $qt['shipping'], 'total' => $qt['total'], 'estimate' => (int)$qt['estimate'], 'created_at' => date('Y-m-d H:i:s')];
+    $o += ['token' => bin2hex(random_bytes(16)), 'idem' => $idem, 'area_name' => $qt['area'], 'weight' => $qt['weight'], 'subtotal' => $qt['subtotal'], 'shipping' => $qt['shipping'], 'total' => $qt['total'], 'estimate' => (int)$qt['estimate'], 'customer_id' => customer()['id'] ?? null, 'created_at' => date('Y-m-d H:i:s')];
     q('INSERT INTO orders (' . implode(',', array_keys($o)) . ') VALUES (' . implode(',', array_fill(0, count($o), '?')) . ')', array_values($o)); $id = (int)db()->lastInsertId();
     foreach ($qt['lines'] as $l) {
       q('INSERT INTO order_items (order_id,product_id,name,opt,price,qty) VALUES (?,?,?,?,?,?)', [$id, $l['id'], $l['name'], $l['opt'] ? trim($l['optName'] . ' ' . $l['opt']) : '', $l['price'], $l['qty']]);
@@ -74,7 +79,7 @@ try {
   }
   if ($seg[0] === 'policy' && isset(POLICIES[$seg[1] ?? ''])) page('policy', ['title' => POLICIES[$seg[1]], 'k' => $seg[1], 'areas' => areas()]);
   if ($path === 'saved') page('saved', ['title' => 'Saved', 'all' => products('p.visible=1')]);
-  if ($path === 'checkout') page('checkout', ['title' => 'Checkout', 'areas' => areas(), 'pays' => array_filter(array_map('trim', explode("\n", setting('payments'))))]);
+  if ($path === 'checkout') page('checkout', ['title' => 'Checkout', 'me' => customer(), 'areas' => areas(), 'pays' => array_filter(array_map('trim', explode("\n", setting('payments'))))]);
   if ($seg[0] === 'order' && isset($seg[1]) && ($o = row('SELECT * FROM orders WHERE token=?', [$seg[1]]))) page('order', ['title' => 'Order SJ-' . (1000 + $o['id']), 'o' => $o, 'items' => rows('SELECT * FROM order_items WHERE order_id=?', [$o['id']])]);
   page('missing', ['title' => 'Page not found'], 404);
 } catch (PDOException $x) {

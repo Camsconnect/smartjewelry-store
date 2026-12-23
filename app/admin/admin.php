@@ -13,13 +13,15 @@ if ($s1 === 'login') {
     if (too_many('login', 6, 900)) $err = 'Too many tries. Wait 15 minutes, then try again.';
     else {
       $a = row('SELECT * FROM admins WHERE username=?', [$in('username', 60)]);
-      if (password_verify((string)($_POST['password'] ?? ''), $a['pass'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG') && $a) { session_regenerate_id(true); $_SESSION['admin'] = $a['id']; unset($_SESSION['csrf']); redirect('admin'); }
+      if (password_verify((string)($_POST['password'] ?? ''), $a['pass'] ?? '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG') && $a) { session_regenerate_id(true); $_SESSION['admin'] = $a['id']; $_SESSION['admin_at'] = time(); unset($_SESSION['csrf']); redirect('admin'); }
       hit('login'); $err = 'That username and password don\'t match.';
     }
   }
-  if (!empty($_SESSION['admin'])) redirect('admin');
+  if (!empty($_SESSION['admin']) && time() - ($_SESSION['admin_at'] ?? 0) <= 43200) redirect('admin');
   admin('login', 'Log in', ['err' => $err]);
 }
+if (!empty($_SESSION['admin']) && time() - ($_SESSION['admin_at'] ?? 0) > 43200) unset($_SESSION['admin']);
+if (!empty($_SESSION['admin'])) $_SESSION['admin_at'] = time();
 if (empty($_SESSION['admin']) || !row('SELECT id FROM admins WHERE id=?', [$_SESSION['admin']])) redirect('admin/login');
 if ($s1 === 'logout' && $post) { session_destroy(); redirect('admin/login'); }
 
@@ -95,6 +97,11 @@ if ($s1 === 'delivery') {
     redirect('admin/delivery');
   }
   admin('delivery', 'Delivery', ['areas' => areas()]);
+}
+
+if ($s1 === 'customers') {
+  if ($post) { if ($k = (int)$in('id')) { q('UPDATE customers SET verified_at=NOW() WHERE id=? AND verified_at IS NULL', [$k]); flash('Email marked as confirmed. They can log in now.'); } redirect('admin/customers'); }
+  admin('customers', 'Customers', ['list' => rows('SELECT c.*, (SELECT COUNT(*) FROM orders WHERE customer_id=c.id) n FROM customers c ORDER BY id DESC LIMIT 500')]);
 }
 
 if ($s1 === 'policies') {
