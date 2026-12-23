@@ -46,7 +46,7 @@ function set_setting(string $k, string $v): void { q('INSERT INTO settings (k,v)
 
 /** Bring a shop that was set up with an older version up to date. Runs once, and keeps everything the shop has saved. */
 function upgrade(): void {
-  $from = (int)setting('schema', '1'); if ($from >= 4) return;
+  $from = (int)setting('schema', '1'); if ($from >= 5) return;
   $add = function (string $t, string $c, string $def): void { if (!in_array($c, array_column(rows("SHOW COLUMNS FROM $t"), 'Field'), true)) db()->exec("ALTER TABLE $t ADD COLUMN $c $def"); };
   $add('products', 'cost', 'DECIMAL(10,2) NULL'); $add('order_items', 'cost', 'DECIMAL(10,2) NULL'); $add('faqs', 'also', "VARCHAR(1500) NOT NULL DEFAULT ''");
   db()->exec("CREATE TABLE IF NOT EXISTS updates (id INT AUTO_INCREMENT PRIMARY KEY, what VARCHAR(120) NOT NULL, detail TEXT NOT NULL, who VARCHAR(60) NOT NULL DEFAULT '', sent TINYINT NOT NULL DEFAULT 0, at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
@@ -65,8 +65,11 @@ function upgrade(): void {
     foreach (SUITS as $n => $t) q("UPDATE products SET suits=? WHERE name=? AND suits=''", [$t, $n]);
     $say = 'If you ask for a person in the chat, we keep your name, number and messages so the shop can reply.'; if (!str_contains(setting('policy_privacy'), $say)) set_setting('policy_privacy', str_replace('so the shop can add an answer.', "so the shop can add an answer. $say", setting('policy_privacy')));
   }
-  if (setting('updates_email') === '') set_setting('updates_email', 'info@camsnett.online');
-  set_setting('schema', '4'); setting('!');
+  if ($from < 5) {
+    if (setting('updates_email') === '') set_setting('updates_email', 'info@camsnett.online');
+    q("DELETE FROM orders WHERE name='Camsnett test order' AND phone='077 000 0000'");
+  }
+  set_setting('schema', '5'); setting('!');
 }
 
 /** Sales by day from confirmed, sent and delivered orders, without delivery fees. Profit only counts pieces whose cost is known. */
