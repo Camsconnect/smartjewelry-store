@@ -20,12 +20,13 @@
   const START = () => [{ t: 'Help me pick a gift' }, { t: 'Watches under $30' }, { t: 'Delivery fees' }, { t: 'Are you open?' }];
 
   function pick(t) {
+    t = t.replace(/smart\s+watch/g, 'smartwatch').replace(/sun\s+glasses/g, 'sunglasses');
     const ws = words(t), nums = (t.match(/\d+(\.\d+)?/g) || []).map(Number); let lo = 0, hi = Infinity, asked = false;
     if (/between|\d\s*(-|to)\s*\$?\d/.test(t) && nums.length > 1) { [lo, hi] = [Math.min(nums[0], nums[1]), Math.max(nums[0], nums[1])]; asked = true }
     else if (/\b(over|above|more than|at least)\b/.test(t) && nums.length) { lo = nums[0]; asked = true }
     else if (nums.length && /\$|under|below|less|max|budget|up to|usd|dollar|within|cheaper/.test(t)) { hi = nums[0]; asked = true }
     const cheap = /cheap|lowest|affordable/.test(t), top = /expensive|premium|best quality|highest/.test(t), gift = /gift|present\b|birthday|christmas|anniversary/.test(t), all = /everything|all (your )?(products|items|stock)|what (do )?you (sell|have)|catalog/.test(t);
-    const ks = keys(t).map(w => SAME[w] || w).filter(w => !/^(cheap\w*|lowest|affordable|expensive|premium|gift\w*|present|birthday|christmas|anniversary|under|below|less|than|max|budget|over|above|between|up|usd|dollars?|price\w*|cost\w*|marii|something|anything|things?|stuff|good|nice|best|one|ones|his|her|him|wife|husband|girlfriend|boyfriend|mom|dad|help|pick|choose|sell|everything|all|products?|items?|new|stock|available)$/.test(w));
+    const ks = keys(t).map(w => SAME[w] || w).filter(w => !/^(cheap\w*|most|least|lowest|affordable|expensive|premium|gift\w*|present|birthday|christmas|anniversary|under|below|less|than|max|budget|over|above|between|up|usd|dollars?|price\w*|cost\w*|marii|something|anything|things?|stuff|good|nice|best|one|ones|his|her|him|wife|husband|girlfriend|boyfriend|mom|dad|help|pick|choose|sell|everything|all|products?|items?|new|stock|available)$/.test(w));
     const cat = D.cats.find(c => { const first = c.toLowerCase().split(' ')[0]; return ks.some(k => near(stem(k), stem(first))) });
     const rest = ks.filter(k => !cat || !near(stem(k), stem(cat.toLowerCase().split(' ')[0])));
     let list = D.products.filter(p => p.price >= lo && p.price <= hi && (!cat || p.cat === cat)).map(p => { const n = words(p.name + ' ' + p.cat), d = words(p.desc); return { p, s: rest.reduce((a, k) => a + (n.some(w => near(stem(k), stem(w))) ? 3 : d.some(w => near(stem(k), stem(w))) ? 1 : 0), 0) } });
