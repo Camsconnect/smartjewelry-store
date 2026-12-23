@@ -35,7 +35,7 @@ button.hrs{min-height:44px;white-space:nowrap}.hours{position:fixed;inset:calc(6
 
 /* Hero: a watch dial that turns as you scroll */
 .hero{height:calc(100svh + (var(--n) - 1)*62svh)}
-.stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(180deg,color-mix(in srgb,var(--t) 82%,#fff),var(--t) 58%,#fff);transition:--t .6s linear}
+.stage{position:sticky;top:0;height:100svh;min-height:560px;overflow:hidden;overflow:clip;display:flex;flex-direction:column;background:linear-gradient(180deg,color-mix(in srgb,var(--t) 82%,#fff),var(--t) 58%,#fff);transition:--t .6s linear}
 @property --t{syntax:"<color>";inherits:true;initial-value:#FBEADD}
 .hero h1{padding:calc(76px + env(safe-area-inset-top,0px)) 16px 0;width:min(100%,1200px);margin-inline:auto;font-size:clamp(2.1rem,10.2vw,3.4rem);line-height:.98;position:relative;z-index:2}
 .hero h1 span,.plainhero h1 span{display:block;font-weight:400;color:#4A4038}
@@ -115,6 +115,8 @@ body[data-page=product] .top{position:absolute}body[data-page=product] .top .log
 .fly{position:fixed;z-index:70;border-radius:24px;object-fit:contain;pointer-events:none}
 
 .foot .social{display:flex;gap:10px;margin-top:4px}.social a{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:rgba(245,237,230,.14);box-shadow:inset 0 0 0 1px rgba(245,237,230,.3);transition:background .2s,color .2s,transform .3s var(--spring)}.social a:hover{background:#F5EDE6;color:var(--ink)}.social a:active{transform:scale(.9)}.social .i{width:23px;height:23px}
+
+.piece.disc img{width:82%;height:82%;object-fit:cover;border-radius:50%;filter:none;box-shadow:0 22px 40px rgba(60,35,18,.28)}.arc .disc{padding:3px}.arc .disc img{object-fit:cover;border-radius:50%}.pane.cut{background:var(--c)}.pane.cut img{object-fit:contain;padding:9%}
 
 /* Policies */
 .pol{padding:104px 0 60px;max-width:680px}.pol nav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:5px;border-radius:26px;background:var(--sand);margin-bottom:32px;width:fit-content;max-width:100%}.pol nav a{flex:none;padding:10px 16px;min-height:44px;border-radius:22px;color:var(--soft);font-weight:500}.pol nav [aria-current]{background:#fff;color:var(--ink);font-weight:600}.pol h1{font-size:clamp(2.2rem,9vw,3.4rem);margin-bottom:18px}.pol h2{font-size:1.1875rem;letter-spacing:-.02em;margin:26px 0 6px}.pol p{color:#574C43;margin-bottom:12px}.pol .sum{margin:18px 0 14px}.pol .chats{margin-top:26px;max-width:400px}

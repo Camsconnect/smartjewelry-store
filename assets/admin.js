@@ -16,6 +16,10 @@
     file.onchange = () => { for (const x of file.files) { picks.items.add(x); const f = document.createElement('figure'); f.style.background = '#F6F0EB'; const i = document.createElement('img'); i.src = URL.createObjectURL(x); i.alt = ''; const b = document.createElement('button'); b.type = 'button'; b.className = 'x'; b.dataset.drop = ''; b.setAttribute('aria-label', 'Remove photo'); b.innerHTML = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6 6 18"/></svg>'; f.append(i, b); file.closest('label').before(f) } file.files = picks.files };
     form.addEventListener('submit', () => { const b = $('.savebar .btn', form); setTimeout(() => { b.disabled = true; b.textContent = 'Saving' }) });
   }
+  $$('[data-spot]').forEach(sec => {
+    const list = $('.picked', sec), max = +sec.dataset.max, sync = () => { const ids = $$('li', list).map(l => l.dataset.id), full = ids.length >= max; $$('[data-in]', sec).forEach(b => b.disabled = full || ids.includes(b.dataset.in)); $('[data-full]', sec).hidden = !full };
+    sec.addEventListener('click', e => { const t = e.target, l = t.closest('.picked li'), b = t.closest('[data-in]'); if (b) list.append(b.nextElementSibling.content.cloneNode(true)); else if (l && t.closest('[data-out]')) l.remove(); else if (l && t.closest('[data-up]')) l.previousElementSibling?.before(l); else if (l && t.closest('[data-down]')) l.nextElementSibling?.after(l); sync() }); sync();
+  });
   $$('[data-fill]').forEach(b => b.onclick = () => { const t = document.getElementById(b.dataset.fill); if (!t.value.trim()) t.value = b.dataset.example; t.focus() });
   const c = $('[data-copy]'); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText($('[data-copytext]').innerText); c.textContent = 'Copied' } catch { c.textContent = 'Copy failed' } setTimeout(() => c.textContent = 'Copy address', 2000) };
 })();

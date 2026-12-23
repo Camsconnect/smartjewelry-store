@@ -157,6 +157,9 @@ function icon(string $n): string {
 function cat_icon(string $slug): string { foreach (['watch' => 'watch', 'bag' => 'bag', 'glass' => 'glasses', 'cloth' => 'shirt', 'gym' => 'gym'] as $k => $v) if (str_contains($slug, $k)) return $v; return 'grid'; }
 /** The shop's logo, or its name if the shop is renamed. */
 function logo(): string { $n = setting('shop_name', 'Smartjewelry'); return strcasecmp($n, 'Smartjewelry') ? e($n) : '<img src="' . asset('assets/logo.svg') . '" alt="' . e($n) . '" width="159" height="40">'; }
+/** Product ids chosen for a home page spot ('dial' or 'wall'), in order. */
+function picks(string $spot): array { return array_values(array_unique(array_filter(array_map('intval', explode(',', setting("home_$spot")))))); }
+function set_picks(string $spot, array $ids): void { set_setting("home_$spot", implode(',', array_slice(array_values(array_unique(array_filter(array_map('intval', $ids)))), 0, $spot === 'dial' ? 8 : 10))); }
 /** The chat helper's face: a small smiling watch. */
 function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-hidden="true"><g class="strap"><path d="M23 15 25 4.5Q32 2.5 39 4.5L41 15ZM23 49l2 10.5q7 2 14 0L41 49Z"/></g><rect class="crown" x="51" y="28" width="7" height="8" rx="3"/><circle class="rim" cx="32" cy="32" r="21"/><circle class="face" cx="32" cy="32" r="16.5"/><g class="cheek"><circle cx="22.5" cy="36.5" r="2.6"/><circle cx="41.5" cy="36.5" r="2.6"/></g><g class="eyes"><ellipse cx="26" cy="30.5" rx="2.5" ry="3.3"/><ellipse cx="38" cy="30.5" rx="2.5" ry="3.3"/></g><path class="smile" d="M27.5 37.5q4.5 4.5 9 0"/></svg>'; }
 /** Everything the chat helper needs to answer from live shop data. */

@@ -67,10 +67,11 @@ try {
   }
 
   if ($path === '') {
-    $all = products('p.visible=1'); $feat = array_values(array_filter($all, fn($p) => $p['featured'] && !sold_out($p)));
-    $dial = array_values(array_filter($feat, fn($p) => $p['img']['cutout'])); $deck = array_values(array_filter($feat, fn($p) => !$p['img']['cutout']));
-    $dial = array_slice($dial, 0, 6); usort($dial, fn($a, $b) => $b['price'] <=> $a['price']);
-    page('home', ['title' => setting('shop_name') . ': watches, bags and sunglasses delivered', 'dial' => $dial, 'deck' => array_slice($deck, 0, 8), 'all' => $all, 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
+    $all = products('p.visible=1'); $by = array_column($all, null, 'id');
+    $spot = fn(string $k) => array_values(array_filter(array_map(fn($i) => $by[$i] ?? null, picks($k)), fn($p) => $p && !sold_out($p)));
+    // Nothing chosen yet: show the newest pieces, so the page is never empty.
+    $free = array_values(array_filter($all, fn($p) => !sold_out($p))); $dial = $spot('dial') ?: array_slice($free, 0, 6); $deck = $spot('wall') ?: array_slice($free, 6, 8);
+    page('home', ['title' => setting('shop_name') . ': watches, bags and sunglasses delivered', 'dial' => $dial, 'deck' => $deck, 'all' => $all, 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
   }
   if ($path === 'shop') page('shop', ['title' => 'Shop everything', 'all' => products('p.visible=1'), 'cats' => rows('SELECT * FROM categories ORDER BY sort,id')]);
   if ($seg[0] === 'product' && isset($seg[1])) {

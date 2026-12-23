@@ -63,7 +63,7 @@ if ($s1 === 'products') {
     $p = $id ? (products('p.id=?', [$id])[0] ?? null) : null; if ($id && !$p) redirect('admin/products');
     $errs = [];
     if ($post) {
-      $d = ['name' => $in('name', 140), 'category_id' => (int)$in('category_id') ?: null, 'price' => $num('price'), 'old_price' => $num('old_price'), 'description' => $in('description', 4000), 'weight' => $num('weight'), 'stock' => $num('stock'), 'option_name' => $in('option_name', 40), 'option_values' => $in('option_values', 500), 'shipping_note' => $in('shipping_note', 300), 'featured' => (int)isset($_POST['featured']), 'visible' => (int)isset($_POST['visible'])];
+      $d = ['name' => $in('name', 140), 'category_id' => (int)$in('category_id') ?: null, 'price' => $num('price'), 'old_price' => $num('old_price'), 'description' => $in('description', 4000), 'weight' => $num('weight'), 'stock' => $num('stock'), 'option_name' => $in('option_name', 40), 'option_values' => $in('option_values', 500), 'shipping_note' => $in('shipping_note', 300), 'featured' => (int)(isset($_POST['dial']) || isset($_POST['wall'])), 'visible' => (int)isset($_POST['visible'])];
       if ($d['name'] === '') $errs[] = 'Give the product a name.';
       if (!is_float($d['price'])) $errs[] = 'Enter a price, such as 24 or 24.50.';
       foreach (['old_price' => 'old price', 'weight' => 'weight', 'stock' => 'stock'] as $k => $l) if ($d[$k] === false) $errs[] = "Enter the $l as a number, or leave it empty.";
@@ -76,6 +76,7 @@ if ($s1 === 'products') {
         foreach (array_map('intval', (array)($_POST['drop'] ?? [])) as $x) if ($i = row('SELECT * FROM product_images WHERE id=? AND product_id=?', [$x, $id])) { drop_image($i['path']); q('DELETE FROM product_images WHERE id=?', [$x]); }
         $n = (int)val('SELECT COALESCE(MAX(sort),0) FROM product_images WHERE product_id=?', [$id]); foreach ($ups as $u) q('INSERT INTO product_images (product_id,path,cutout,tint,sort) VALUES (?,?,?,?,?)', [$id, $u['path'], $u['cutout'], $u['tint'], ++$n]);
         if ($c = (int)$in('cover')) { q('UPDATE product_images SET sort=sort+1 WHERE product_id=?', [$id]); q('UPDATE product_images SET sort=0 WHERE id=? AND product_id=?', [$c, $id]); }
+        foreach (['dial', 'wall'] as $k) { $l = picks($k); $has = in_array($id, $l, true); if (isset($_POST[$k]) && !$has) set_picks($k, [$id, ...$l]); if (!isset($_POST[$k]) && $has) set_picks($k, array_diff($l, [$id])); }
         flash($p ? 'Changes saved.' : 'Product added.'); redirect('admin/products');
       }
       foreach ($ups as $u) drop_image($u['path']);
@@ -102,6 +103,11 @@ if ($s1 === 'delivery') {
 if ($s1 === 'customers') {
   if ($post) { if ($k = (int)$in('id')) { q('UPDATE customers SET verified_at=NOW() WHERE id=? AND verified_at IS NULL', [$k]); flash('Email marked as confirmed. They can log in now.'); } redirect('admin/customers'); }
   admin('customers', 'Customers', ['list' => rows('SELECT c.*, (SELECT COUNT(*) FROM orders WHERE customer_id=c.id) n FROM customers c ORDER BY id DESC LIMIT 500')]);
+}
+
+if ($s1 === 'homepage') {
+  if ($post) { set_setting('hero_title', $in('hero_title', 60) ?: 'Watches, bags and shades'); set_setting('hero_sub', $in('hero_sub', 60)); foreach (['dial', 'wall'] as $k) set_picks($k, (array)($_POST[$k] ?? [])); flash('Home page saved.'); redirect('admin/homepage'); }
+  admin('homepage', 'Home page', ['all' => products()]);
 }
 
 if ($s1 === 'policies') {
