@@ -9,7 +9,7 @@
   <fieldset><legend>Delivery address</legend>
     <label for="f-address">House number and street</label><input id="f-address" name="address" autocomplete="address-line1" required>
     <div class="two"><div><label for="f-suburb">Suburb</label><input id="f-suburb" name="suburb" autocomplete="address-line2" required></div><div><label for="f-city">Town or city</label><input id="f-city" name="city" autocomplete="address-level2" required></div></div>
-    <p class="lab" id="arealab">Delivery area</p><div class="picks" role="radiogroup" aria-labelledby="arealab" data-field="area"><?php foreach ($areas as $a): ?><label><input type="radio" name="area" value="<?= $a['id'] ?>"><span><b><?= e($a['name']) ?></b><?= $a['eta'] ? e($a['eta']) : 'From ' . money($a['base_fee']) ?></span></label><?php endforeach ?></div>
+    <p class="lab" id="arealab">Delivery area</p><div class="picks" role="radiogroup" aria-labelledby="arealab" data-field="area"><?php foreach ($areas as $a): ?><label><input type="radio" name="area" value="<?= $a['id'] ?>"><span><b><?= e($a['name']) ?></b><?= fee_text($a) ?><?= $a['eta'] ? ', ' . e($a['eta']) : '' ?></span></label><?php endforeach ?></div>
     <label for="f-notes">Directions or notes <i>optional</i></label><textarea id="f-notes" name="notes" rows="2"></textarea></fieldset>
   <?php if ($pays): ?><fieldset><legend>Payment</legend><div class="picks" role="radiogroup" aria-label="Payment" data-field="payment"><?php foreach ($pays as $v): ?><label><input type="radio" name="payment" value="<?= e($v) ?>"><span><b><?= e($v) ?></b></span></label><?php endforeach ?></div></fieldset><?php endif ?></div>
   <aside><h2>Order summary</h2><div class="lines small" data-lines></div>

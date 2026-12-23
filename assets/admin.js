@@ -1,7 +1,34 @@
 // Dashboard behaviour: search, show/hide switches, photo picking, delete confirmation.
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)], B = document.body.dataset;
-  const find = $('[data-find]'); if (find) find.oninput = () => $$('.prods li').forEach(l => l.hidden = !l.dataset.n.includes(find.value.trim().toLowerCase()));
+// Products sit on pages you swipe, instead of one long list.
+  const pager = $('[data-pager]');
+  if (pager) {
+    const all = $$('li', pager), find = $('[data-find]'), nav = $('[data-pgnav]'), PER = Math.max(4, Math.min(10, Math.floor((innerHeight - 330) / 96))), key = 'sj-prodpage'; let n = 1, at = 0;
+    const icon = d => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+    const paint = () => { $$('ul', pager).forEach((u, i) => u.inert = i !== at); $('.no', nav).textContent = `Page ${at + 1} of ${n}`; $('[data-prev]', nav).disabled = at === 0; $('[data-next]', nav).disabled = at === n - 1; $$('i', nav).forEach((d, i) => d.classList.toggle('on', i === at)); try { if (!find.value) sessionStorage.setItem(key, at) } catch {} };
+    const go = (i, smooth = true) => pager.scrollTo({ left: i * pager.clientWidth, behavior: smooth && !matchMedia('(prefers-reduced-motion:reduce)').matches ? 'smooth' : 'instant' });
+    const build = (start = 0) => {
+      const w = find.value.trim().toLowerCase(), hit = all.filter(l => l.dataset.n.includes(w)); n = Math.max(1, Math.ceil(hit.length / PER)); at = Math.min(start, n - 1); pager.textContent = '';
+      for (let p = 0; p < n; p++) { const u = document.createElement('ul'); u.className = 'list prods'; u.append(...hit.slice(p * PER, p * PER + PER)); pager.append(u) }
+      $('[data-nofind]').hidden = hit.length > 0 || !all.length; nav.hidden = n < 2; nav.innerHTML = `<button type="button" data-prev aria-label="Previous page">${icon('m15 5-7 7 7 7')}</button><span><b class="no" aria-live="polite"></b><span class="dots" aria-hidden="true">${n < 13 ? '<i></i>'.repeat(n) : ''}</span></span><button type="button" data-next aria-label="Next page">${icon('m9 5 7 7-7 7')}</button>`;
+      go(at, false); paint();
+    };
+    pager.addEventListener('scroll', () => { const i = Math.round(pager.scrollLeft / pager.clientWidth); if (i !== at && i < n) { at = i; paint() } }, { passive: true });
+    nav.onclick = e => { const b = e.target.closest('button'); if (b) go(at + ('next' in b.dataset ? 1 : -1)) }; find.oninput = () => build(); addEventListener('resize', () => go(at, false));
+    let s = 0; try { s = +sessionStorage.getItem(key) || 0 } catch {} build(s);
+  }
+  // Delivery: show only the box each choice needs, and the fee it makes.
+  const rates = $('[data-rates]');
+  if (rates) {
+    const v = (f, k) => parseFloat(String(f.elements[k].value).replace(',', '.')) || 0, m = x => '$' + x.toFixed(2);
+    const sync = () => {
+      const per = v(rates, 'ship_per_km'), low = v(rates, 'ship_min'), kg = v(rates, 'ship_kg'), ex = v(rates, 'ship_extra'), km = x => Math.max(low, x * per);
+      $$('[data-area]').forEach(f => { const k = f.elements.kind.value; $$('[data-for]', f).forEach(l => l.hidden = l.dataset.for !== k); const x = v(f, 'km'); $('[data-sum]', f).textContent = k === 'free' ? 'Customers here pay nothing for delivery.' : k === 'flat' ? (f.elements.base_fee.value ? `Customers here pay ${m(v(f, 'base_fee'))} for orders up to ${kg} kg.` : '') : x ? `${x} km × ${m(per)} = ${m(x * per)}${x * per < low ? `, so the lowest fee of ${m(low)} applies` : ''}, for orders up to ${kg} kg.` : '' });
+      $('[data-sum]', rates).textContent = `Example: 20 km away costs ${m(km(20))} up to ${kg} kg, and ${m(km(20) + 2 * ex)} for ${kg + 2} kg.`;
+    };
+    addEventListener('input', sync); sync();
+  }
   $$('[data-toggle]').forEach(t => t.onchange = async () => { const d = new FormData(); d.set('id', t.dataset.toggle); d.set('csrf', B.csrf); try { const r = await fetch(B.base + '/admin/products/toggle', { method: 'POST', body: d }); if (!r.ok || r.redirected) throw 0 } catch { t.checked = !t.checked; alert('That did not save. Check your connection and try again.') } });
   // Two taps to delete: the button asks, then acts.
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.type === 'button') return; const ask = b.dataset.sure || b.form?.dataset.sure; if (!ask || b.dataset.ready) return; e.preventDefault(); const old = b.innerHTML; b.dataset.ready = 1; b.textContent = 'Tap again to delete'; setTimeout(() => { b.innerHTML = old; delete b.dataset.ready }, 3500) });

@@ -89,11 +89,17 @@ if ($s1 === 'products') {
 
 if ($s1 === 'delivery') {
   if ($post) {
-    if ($_POST['do'] === 'delete') { q('DELETE FROM areas WHERE id=?', [(int)$in('id')]); flash('Delivery area deleted.'); }
-    else {
-      $a = [$in('name', 100), $num('base_fee'), $num('per_kg') ?? 0.0, $in('eta', 80)];
-      if ($a[0] === '' || !is_float($a[1]) || $a[2] === false) flash('Enter an area name and a fee, such as 3 or 3.50.');
-      else { if ($i = (int)$in('id')) q('UPDATE areas SET name=?,base_fee=?,per_kg=?,eta=? WHERE id=?', [...$a, $i]); else q('INSERT INTO areas (name,base_fee,per_kg,eta,sort) VALUES (?,?,?,?,99)', $a); flash('Delivery area saved.'); }
+    $do = $_POST['do'] ?? '';
+    if ($do === 'delete') { q('DELETE FROM areas WHERE id=?', [(int)$in('id')]); flash('Delivery area deleted.'); }
+    elseif ($do === 'rates') {
+      $r = []; foreach (['ship_per_km', 'ship_min', 'ship_kg', 'ship_extra'] as $k) $r[$k] = $num($k) ?? 0.0;
+      if (in_array(false, $r, true)) flash('Enter numbers only, such as 5 or 0.20.'); else { foreach ($r as $k => $v) set_setting($k, (string)$v); flash('Delivery prices saved.'); }
+    } else {
+      $kind = in_array($_POST['kind'] ?? '', ['free', 'flat', 'km'], true) ? $_POST['kind'] : 'flat'; $f = $kind === 'flat' ? $num('base_fee') : 0.0; $km = $kind === 'km' ? $num('km') : 0.0;
+      if ($in('name') === '') flash('Enter an area name.');
+      elseif (!is_float($f)) flash('Enter a price for this area, such as 3 or 3.50.');
+      elseif (!is_float($km) || ($kind === 'km' && $km <= 0)) flash('Enter the distance from the shop in km, such as 25.');
+      else { $v = [$in('name', 100), $kind, $f, $km, $in('eta', 80)]; if ($i = (int)$in('id')) q('UPDATE areas SET name=?,kind=?,base_fee=?,km=?,eta=? WHERE id=?', [...$v, $i]); else q('INSERT INTO areas (name,kind,base_fee,km,eta,sort) VALUES (?,?,?,?,?,99)', $v); flash('Delivery area saved.'); }
     }
     redirect('admin/delivery');
   }

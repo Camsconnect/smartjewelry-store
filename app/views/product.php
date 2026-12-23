@@ -9,7 +9,7 @@
     <?php if ($opts): ?><fieldset class="opts"><legend><?= e($p['option_name'] ?: 'Option') ?></legend><?php foreach ($opts as $v): ?><label><input type="radio" name="opt" value="<?= e($v) ?>"><span><?= e($v) ?></span></label><?php endforeach ?><p class="ferr" data-opterr hidden>Choose a <?= e(strtolower($p['option_name'] ?: 'option')) ?> first.</p></fieldset><?php endif ?>
     <?php if (!$o && ($c = chat('product'))): ?><section class="ask"><h2>Order by message</h2><?= $c ?></section><?php endif ?>
     <section class="ship"><h2>Shipping</h2><dl class="sum"><?php if ($p['weight']): ?><div><dt><?= icon('scale') ?>Weight</dt><dd><?= kg($p['weight']) ?></dd></div><?php endif ?>
-      <?php foreach ($areas as $a): ?><div><dt><?= icon('truck') ?><?= e($a['name']) ?><?php if ($a['eta']): ?><small><?= e($a['eta']) ?></small><?php endif ?></dt><dd><?= money(fee($a, (float)$p['weight'])) ?></dd></div><?php endforeach ?></dl>
+      <?php foreach ($areas as $a): ?><div><dt><?= icon('truck') ?><?= e($a['name']) ?><?php if ($a['eta']): ?><small><?= e($a['eta']) ?></small><?php endif ?></dt><dd><?= ($f = fee($a, (float)$p['weight'])) > 0 ? money($f) : 'Free' ?></dd></div><?php endforeach ?></dl>
       <p class="hint"><?= e($p['shipping_note'] ?: (setting('shipping_confirmed') === '1' ? 'For one piece. Ordering more together costs less to ship.' : 'Estimated fee for one piece. The shop confirms it with you before sending.')) ?></p></section>
   </section></div>
 <?php if ($more): ?><section class="wrap more"><h2>More <?= e(strtolower($p['category'] ?: 'pieces')) ?></h2><div class="grid"><?php foreach ($more as $m) echo view('views/card', ['p' => $m]) ?></div></section><?php endif ?>

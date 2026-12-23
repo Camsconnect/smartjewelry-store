@@ -29,7 +29,7 @@
     $('[data-bagfoot]').hidden = !html; $('[data-sub]').textContent = money(quote.subtotal);
     const f = $('#order'); if (!f) return;
     f.hidden = !html; $('[data-coempty]').hidden = !!html;
-    const v = { count: quote.count + (quote.count === 1 ? ' item' : ' items'), weight: +quote.weight + ' kg', subtotal: money(quote.subtotal), shipping: quote.shipping === null ? 'Choose an area' : money(quote.shipping), total: money(quote.total) };
+    const v = { count: quote.count + (quote.count === 1 ? ' item' : ' items'), weight: +quote.weight + ' kg', subtotal: money(quote.subtotal), shipping: quote.shipping === null ? 'Choose an area' : quote.shipping ? money(quote.shipping) : 'Free', total: money(quote.total) };
     $$('[data-s]').forEach(d => d.textContent = v[d.dataset.s]); $('[data-shiplab]').textContent = quote.estimate ? 'Shipping fee (estimate)' : 'Shipping fee';
   }
   function add(id, opt = '', qty = 1, img, max = 99) {

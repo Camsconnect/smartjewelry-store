@@ -44,7 +44,7 @@
   function ship(t) {
     const a = D.areas.filter(x => words(x.name).some(w => w.length > 3 && !/other|towns?|zimbabwe/.test(w) && words(t).some(k => near(k, w)))), l = a.length ? a : D.areas;
     if (!l.length) return { text: 'The shop confirms the delivery fee when you order.', chips: CONTACT() };
-    return { text: l.map(x => `${x.name}: from ${money(x.base)}${x.kg ? `, plus ${money(x.kg)} per kg` : ''}${x.eta ? ` (${x.eta})` : ''}`).join('\n') + `\n\nYou see the exact fee at checkout, after you pick your area.${D.estimate ? ' Fees are estimates until the shop confirms them.' : ''}` };
+    return { text: l.map(x => `${x.name}: ${x.fee}${x.eta ? ` (${x.eta})` : ''}`).join('\n') + `\n\n${D.weight ? D.weight + ' ' : ''}You see the exact fee at checkout, after you pick your area.${D.estimate ? ' Fees are estimates until the shop confirms them.' : ''}` };
   }
   function answer(raw) {
     const t = raw.toLowerCase().trim(), ks = keys(raw), human = (text, miss) => ({ text: text + (CONTACT().length ? ' You can ask the shop directly.' : D.email ? ` You can email ${D.email}.` : ''), chips: [...CONTACT(), ...(miss ? START().slice(1, 3) : [])], miss });

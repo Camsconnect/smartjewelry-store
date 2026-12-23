@@ -64,7 +64,15 @@ function products(string $where = '1', array $a = [], string $tail = 'ORDER BY p
 function options(array $p): array { return array_values(array_filter(array_map('trim', explode(',', $p['option_values'])), 'strlen')); }
 function sold_out(array $p): bool { return $p['stock'] !== null && $p['stock'] < 1; }
 function areas(): array { return rows('SELECT * FROM areas ORDER BY sort,id'); }
-function fee(?array $area, float $kg): float { return $area ? round($area['base_fee'] + $area['per_kg'] * $kg, 2) : 0; }
+/** Free, one price, or distance times the price per km. Parcels over the included weight pay for each extra kg. */
+function fee(?array $area, float $kg): float {
+  if (!$area || $area['kind'] === 'free') return 0;
+  $f = $area['kind'] === 'km' ? max((float)setting('ship_min'), $area['km'] * (float)setting('ship_per_km')) : (float)$area['base_fee'];
+  return round($f + max(0, $kg - (float)setting('ship_kg', '5')) * (float)setting('ship_extra'), 2);
+}
+function fee_text(array $a): string { return ($f = fee($a, 0)) > 0 ? money($f) : 'Free delivery'; }
+/** The weight rule in one sentence for customers. */
+function weight_rule(): string { $x = (float)setting('ship_extra'); return $x > 0 ? 'These fees cover orders up to ' . kg((float)setting('ship_kg', '5')) . '. Heavier orders pay ' . money($x) . ' for each extra kg.' : ''; }
 
 /** Price a bag on the server. The browser only ever sends ids, options and quantities. */
 function quote(array $items, int $areaId): array {
@@ -166,7 +174,7 @@ function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-h
 function bot_data(): array {
   $h = hours(); $w = preg_replace('/\D/', '', setting('whatsapp'));
   return ['name' => setting('bot_name', 'Ticky'), 'shop' => setting('shop_name'), 'hours' => $h, 'wa' => $w, 'ig' => ig(), 'email' => setting('email'), 'returns' => setting('policy_returns') !== '', 'pays' => array_values(array_filter(array_map('trim', explode("\n", setting('payments'))))), 'estimate' => setting('shipping_confirmed') !== '1',
-    'areas' => array_map(fn($a) => ['name' => $a['name'], 'base' => (float)$a['base_fee'], 'kg' => (float)$a['per_kg'], 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => rows('SELECT question q, answer a FROM faqs ORDER BY id'),
+    'weight' => weight_rule(), 'areas' => array_map(fn($a) => ['name' => $a['name'], 'fee' => fee_text($a), 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => rows('SELECT question q, answer a FROM faqs ORDER BY id'),
     'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
 }
 /** Full web address of a page, taken from the address the shop is open on right now. Moving to a new domain needs no change. */
