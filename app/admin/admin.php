@@ -97,6 +97,11 @@ if ($s1 === 'delivery') {
   admin('delivery', 'Delivery', ['areas' => areas()]);
 }
 
+if ($s1 === 'policies') {
+  if ($post) { foreach (POLICIES as $k => $l) set_setting("policy_$k", str_replace("\r", '', $in("policy_$k", 6000))); flash('Policies saved.'); redirect('admin/policies'); }
+  admin('policies', 'Policies');
+}
+
 if ($s1 === 'chatbot') {
   if ($post) {
     $do = $_POST['do'] ?? '';

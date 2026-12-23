@@ -8,6 +8,8 @@ function data_dir(): string { static $d; if (!$d) { $d = dirname(realpath($_SERV
 function config(): ?array { $f = dirname(data_dir()) . '/shop-config.php'; return is_file($f) ? require $f : null; }
 function drop_image(string $path): void { if (preg_match('~^uploads/[a-f0-9]{16}\.webp$~', $path)) @unlink(data_dir() . '/' . $path); }
 
+const POLICIES = ['returns' => 'Return policy', 'delivery' => 'Delivery', 'privacy' => 'Privacy policy'];
+
 function base(): string { static $b; return $b ??= rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'])), '/'); }
 function url(string $p = ''): string { return base() . '/' . ltrim($p, '/'); }
 function asset(string $p): string { $f = dirname(__DIR__) . '/' . $p; return url($p) . '?v=' . (is_file($f) ? filemtime($f) : 1); }
@@ -103,7 +105,10 @@ function hours(): array {
   $names = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']; sort($days); $days = array_filter($days);
   $run = $days && end($days) - reset($days) === count($days) - 1 && count($days) > 1;
   $txt = !$days ? '' : ($run ? $names[reset($days)] . ' to ' . $names[end($days)] : implode(', ', array_map(fn($d) => $names[$d], $days)));
-  return ['open' => $open, 'now' => $open ? 'Open until ' . $f($c) : 'Closed now', 'days' => $txt, 'time' => $f($o) . ' to ' . $f($c)];
+  $back = '';
+  if (!$open) for ($i = 0; $i < 8 && $days; $i++) { $d = (int)date('N', strtotime("+$i day")); if (in_array($d, $days) && ($i || $now < $o)) { $back = 'Back ' . ($i === 0 ? 'today' : ($i === 1 ? 'tomorrow' : $names[$d])) . ' at ' . $f($o); break; } }
+  $week = []; for ($d = 1; $d < 8; $d++) $week[] = ['day' => $names[$d], 'time' => in_array($d, $days) ? $f($o) . ' to ' . $f($c) : 'Closed', 'today' => (int)date('N') === $d];
+  return ['open' => $open, 'now' => $open ? "We're open until " . $f($c) : ($back ?: 'Closed now'), 'week' => $week, 'days' => $txt, 'time' => $f($o) . ' to ' . $f($c)];
 }
 
 /** Re-encode an uploaded picture to WebP, spot transparent backgrounds and pick a matching backdrop colour. */
@@ -150,12 +155,14 @@ function icon(string $n): string {
   return '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . ($p[$n] ?? '') . '</svg>';
 }
 function cat_icon(string $slug): string { foreach (['watch' => 'watch', 'bag' => 'bag', 'glass' => 'glasses', 'cloth' => 'shirt', 'gym' => 'gym'] as $k => $v) if (str_contains($slug, $k)) return $v; return 'grid'; }
+/** The shop's logo, or its name if the shop is renamed. */
+function logo(): string { $n = setting('shop_name', 'Smartjewelry'); return strcasecmp($n, 'Smartjewelry') ? e($n) : '<img src="' . asset('assets/logo.svg') . '" alt="' . e($n) . '" width="159" height="40">'; }
 /** The chat helper's face: a small smiling watch. */
 function ticky(): string { return '<svg class="ticky" viewBox="0 0 64 64" aria-hidden="true"><g class="strap"><path d="M23 15 25 4.500Q32 2.5 39 4.500L41 15ZM23 49l2 10.500q7 2 14 0L41 49Z"/></g><rect class="crown" x="51" y="28" width="7" height="8" rx="3"/><circle class="rim" cx="32" cy="32" r="21"/><circle class="face" cx="32" cy="32" r="16.5"/><g class="cheek"><circle cx="22.5" cy="36.5" r="2.6"/><circle cx="41.5" cy="36.5" r="2.6"/></g><g class="eyes"><ellipse cx="26" cy="30.5" rx="2.5" ry="3.3"/><ellipse cx="38" cy="30.5" rx="2.5" ry="3.3"/></g><path class="smile" d="M27.5 37.500q4.5 4.5 9 0"/></svg>'; }
 /** Everything the chat helper needs to answer from live shop data. */
 function bot_data(): array {
   $h = hours(); $w = preg_replace('/\D/', '', setting('whatsapp'));
-  return ['name' => setting('bot_name', 'Ticky'), 'shop' => setting('shop_name'), 'hours' => $h, 'wa' => $w, 'ig' => ig(), 'email' => setting('email'), 'pays' => array_values(array_filter(array_map('trim', explode("\n", setting('payments'))))), 'estimate' => setting('shipping_confirmed') !== '1',
+  return ['name' => setting('bot_name', 'Ticky'), 'shop' => setting('shop_name'), 'hours' => $h, 'wa' => $w, 'ig' => ig(), 'email' => setting('email'), 'returns' => setting('policy_returns') !== '', 'pays' => array_values(array_filter(array_map('trim', explode("\n", setting('payments'))))), 'estimate' => setting('shipping_confirmed') !== '1',
     'areas' => array_map(fn($a) => ['name' => $a['name'], 'base' => (float)$a['base_fee'], 'kg' => (float)$a['per_kg'], 'eta' => $a['eta']], areas()), 'cats' => array_column(rows('SELECT name FROM categories ORDER BY sort,id'), 'name'), 'faqs' => rows('SELECT question q, answer a FROM faqs ORDER BY id'),
     'products' => array_map(fn($p) => ['id' => (int)$p['id'], 'name' => $p['name'], 'price' => (float)$p['price'], 'cat' => (string)$p['category'], 'desc' => $p['description'], 'url' => url('product/' . $p['slug']), 'img' => url($p['img']['path']), 'cut' => (int)$p['img']['cutout'], 'tint' => $p['img']['tint'], 'opt' => (bool)options($p), 'out' => sold_out($p)], products('p.visible=1'))];
 }

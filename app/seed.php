@@ -1,7 +1,7 @@
 <?php
 // Starting catalogue: the 16 products and prices sent by the shop. Weights are estimates until the shop confirms them.
 function seed(): void {
-  $S = ['shop_name' => 'Smartjewelry', 'open_time' => '08:00', 'close_time' => '16:00', 'open_days' => '1,2,3,4,5,6', 'whatsapp' => '', 'instagram' => '', 'bot_on' => '1', 'bot_name' => 'Ticky', 'email' => '', 'payments' => '', 'shipping_confirmed' => '0', 'weights_confirmed' => '0'];
+  $S = ['shop_name' => 'Smartjewelry', 'open_time' => '08:00', 'close_time' => '16:00', 'open_days' => '1,2,3,4,5,6', 'whatsapp' => '', 'instagram' => '', 'bot_on' => '1', 'bot_name' => 'Ticky', 'email' => '', 'payments' => '', 'shipping_confirmed' => '0', 'policy_returns' => '', 'policy_delivery' => '', 'policy_privacy' => "What we collect\nWhen you order, we ask for your name, phone number and delivery address. Email is optional.\n\nHow we use it\nWe use these details to confirm your order, deliver it and help you if something goes wrong.\n\nKept on your phone\nYour bag, saved pieces, delivery details and order links are stored in your browser, so you don't have to type them again.\n\nChat helper\nQuestions the helper can't answer are saved without your name, so the shop can add an answer.\n\nYour choice\nContact the shop to see, correct or delete the details we hold about you.", 'weights_confirmed' => '0'];
   foreach ($S as $k => $v) q('INSERT IGNORE INTO settings (k,v) VALUES (?,?)', [$k, $v]);
   if (val('SELECT COUNT(*) FROM products')) return;
   $cat = [];

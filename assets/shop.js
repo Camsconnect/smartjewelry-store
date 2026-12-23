@@ -66,20 +66,38 @@
     if (b = h('[data-save]')) { const id = +b.dataset.save, s = store.get('saved'), on = s.includes(id); store.set('saved', on ? s.filter(x => x !== id) : [...s, id]); b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); hearts(); return toast(on ? 'Removed from saved' : 'Saved') }
     if (b = h('[data-go]')) return location.href = b.dataset.go;
     if (b = h('[data-add]')) {
-      if (!b.hasAttribute('data-main')) return add(+b.dataset.add, '', 1, b.closest('.card,.slab')?.querySelector('img'));
+      if (!b.hasAttribute('data-main')) return add(+b.dataset.add, '', 1, b.closest('.wall')?.querySelector('.pane.on img') || b.closest('.card')?.querySelector('img'));
       const r = $$('input[name=opt]'), c = r.find(x => x.checked); if (r.length && !c) { $('[data-opterr]').hidden = false; return $('.opts').scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }) }
       return add(+b.dataset.add, c?.value || '', +$('[data-step] output').textContent, $('.shot .main'), +b.dataset.max);
     }
     if (b = h('.ln [data-d]')) { const k = b.closest('.ln').dataset.k, i = bag.find(x => x.id + '|' + x.opt === k), d = +b.dataset.d; if (!i) return; if (d) i.qty += d; if (!d || i.qty < 1) bag = bag.filter(x => x !== i); save(); return price() }
     if ((b = h('[data-back]')) && document.referrer.startsWith(location.origin) && history.length > 1) { e.preventDefault(); return history.back() }
     // Carry the tapped picture into the next page.
-    if ((b = h('.card a, .slab a, a.piece')) && !e.metaKey && !e.ctrlKey) { $$('.shot .main').forEach(i => i.style.viewTransitionName = 'none'); const i = $('img', b); if (i) i.style.viewTransitionName = 'piece' }
+    if ((b = h('.card a, a.pane, a.piece')) && !e.metaKey && !e.ctrlKey) { $$('.shot .main').forEach(i => i.style.viewTransitionName = 'none'); const i = $('img', b); if (i) i.style.viewTransitionName = 'piece' }
   });
-  addEventListener('pageshow', () => $$('.card img,.slab img,.piece img').forEach(i => i.style.viewTransitionName = ''));
+  addEventListener('pageshow', () => $$('.card img,.pane img,.piece img').forEach(i => i.style.viewTransitionName = ''));
 
   /* ---------- Scroll scenes ---------- */
-  const top = $('.top'), hero = $('[data-hero]'), deck = $$('.slab'), way = $('[data-way]'); let tick = false, goal = 0, now = 0, shown = 0, running = false;
+  const top = $('.top'), hero = $('[data-hero]'), way = $('[data-way]'); let tick = false, goal = 0, now = 0, shown = 0, running = false;
   const H = hero && { stage: $('.stage', hero), ring: $('.bezel', hero), ps: $$('.piece', hero), bs: $$('.arc button', hero), name: $('.tag.name', hero), cost: $('.tag.cost', hero) };
+  const wall = $('[data-wall]'), W = wall && !calm && { pin: $('.pin', wall), curve: $('.curve', wall), ps: $$('.pane', wall), cap: $('[data-cap]', wall), buy: $('[data-wallbuy]', wall), on: 0, now: 0, goal: 0, in: 0, run: false };
+  const wstep = () => (wall.offsetHeight - innerHeight) / Math.max(1, W.ps.length - 1), wtop = () => wall.getBoundingClientRect().top + scrollY;
+  // Panes hang on the inside of a cylinder, so the edges come toward you and the middle sits furthest away.
+  function hang() {
+    const w = W.ps[0].offsetWidth, big = innerWidth > 759, st = (big ? 25 : 41) * Math.PI / 180, R = w * 1.07 / Math.sin(st), far = big ? -w * .75 : -w * .22, open = 1 + (1 - W.in) * 1.5, n = W.ps.length, loop = n > 4;
+    W.ps.forEach((p, i) => { let d = i - W.now; if (loop) d = ((d + n * 1.5) % n) - n / 2; d *= open; const a = clamp(d * st, -1.75, 1.75), s = Math.abs(d * st) > 1.45; p.style.visibility = s ? 'hidden' : ''; p.style.zIndex = 50 + Math.round(Math.abs(d) * 4); if (!s) p.style.transform = `translate3d(${Math.sin(a) * R}px,0,${far + (1 - Math.cos(a)) * R}px) rotateY(${-a}rad)` });
+    const k = clamp(Math.round(W.now), 0, W.ps.length - 1); W.cap.classList.toggle('off', Math.abs(W.now - k) > .34);
+    if (k !== W.on) { W.on = k; const p = W.ps[k]; W.ps.forEach((x, i) => x.classList.toggle('on', i === k)); $('b', W.cap).textContent = p.dataset.label; $('span', W.cap).textContent = p.dataset.money; wall.style.setProperty('--t', p.dataset.tint); const b = W.buy; delete b.dataset.go; delete b.dataset.add; if (p.hasAttribute('data-opt')) b.dataset.go = p.href; else b.dataset.add = p.dataset.id }
+  }
+  function swing() { W.now += (W.goal - W.now) * .17; W.in += (W.want - W.in) * .14; if (Math.abs(W.goal - W.now) < .001 && Math.abs(W.want - W.in) < .001) { W.now = W.goal; W.in = W.want; W.run = false } hang(); if (W.run) requestAnimationFrame(swing) }
+  function wallScene() { const t = wall.getBoundingClientRect().top; if (t > innerHeight * 1.2 || t < -wall.offsetHeight) return; W.goal = clamp(-t / wstep(), 0, W.ps.length - 1); W.want = clamp(1 - t / (innerHeight * .75), 0, 1); if (!W.run && (W.goal !== W.now || W.want !== W.in)) { W.run = true; requestAnimationFrame(swing) } }
+  if (W) {
+    W.want = 0; hang(); const go = i => scrollTo({ top: wtop() + clamp(i, 0, W.ps.length - 1) * wstep(), behavior: 'smooth' }); let x0 = null, s0 = 0, moved = 0;
+    $$('[data-turn]', wall).forEach(b => b.onclick = () => go(W.on + +b.dataset.turn)); W.ps.forEach((p, i) => { p.addEventListener('focus', () => { if (p.matches(':focus-visible') && i !== W.on) go(i) }); p.addEventListener('click', e => { if (moved > 8 || i !== W.on) { e.preventDefault(); e.stopPropagation(); if (moved <= 8) { let d = i - W.on, n = W.ps.length; if (n > 4 && Math.abs(d) > n / 2) d -= Math.sign(d) * n; go(clamp(W.on + d, 0, n - 1) === W.on + d ? W.on + d : i) } } }) });
+    W.curve.addEventListener('pointerdown', e => { x0 = e.clientX; s0 = scrollY; moved = 0 }); W.curve.addEventListener('dragstart', e => e.preventDefault());
+    addEventListener('pointermove', e => { if (x0 === null) return; const dx = e.clientX - x0; moved = Math.max(moved, Math.abs(dx)); if (moved > 8) scrollTo({ top: clamp(s0 - dx / W.ps[0].offsetWidth * wstep(), wtop(), wtop() + wstep() * (W.ps.length - 1)), behavior: 'instant' }) });
+    const drop = e => { if (x0 === null) return; const dx = e.clientX - x0; x0 = null; if (moved > 8 && e.type === 'pointerup') { const at = (scrollY - wtop()) / wstep(); go(Math.abs(dx) > 30 ? (dx < 0 ? Math.ceil(at - .15) : Math.floor(at + .15)) : Math.round(at)) } }; addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+  }
   const span = () => hero.offsetHeight - innerHeight;
   function place(f) {
     H.ring.style.transform = `rotate(${-f * 60}deg)`;
@@ -94,10 +112,10 @@
   function scene() {
     tick = false; const y = scrollY; top.classList.toggle('stuck', y > (hero ? hero.offsetHeight - 80 : 20));
     if (hero && !calm && H.ps.length > 1) { goal = dwell(clamp(y / span(), 0, 1) * (H.ps.length - 1)); if (!running && goal !== now) { running = true; requestAnimationFrame(glide) } }
-    if (!calm) deck.forEach((s, i) => { const nx = deck[i + 1]; if (!nx) return; const a = nx.getBoundingClientRect().top, st = 76 + (i + 1) * 12, p = clamp(1 - (a - st) / s.offsetHeight, 0, 1); s.firstElementChild.style.transform = `scale(${1 - p * .06})`; s.firstElementChild.style.filter = p ? `brightness(${1 - p * .22})` : '' });
+    if (W) wallScene();
     if (way) { const r = way.getBoundingClientRect(); way.style.setProperty('--p', calm ? 1 : clamp((innerHeight * .8 - r.top) / r.height, 0, 1)) }
   }
-  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(scene) } }, { passive: true }); addEventListener('resize', () => { scene(); if (H) place(now) });
+  addEventListener('scroll', () => { if (!tick) { tick = true; requestAnimationFrame(scene) } }, { passive: true }); addEventListener('resize', () => { scene(); if (H) place(now); if (W) hang() });
   if (H) { place(0); H.bs.forEach((b, i) => b.onclick = () => { if (calm) return place(now = i); scrollTo({ top: hero.offsetTop + span() * i / (H.ps.length - 1), behavior: 'smooth' }) }) }
   scene();
 

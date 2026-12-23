@@ -55,6 +55,8 @@
     if (/\b(bye|goodbye|see you)\b/.test(t)) return { text: 'Bye for now. Come back any time.' };
     if (/\b(robot|bot|human|real person|are you ai)\b/.test(t) && !/(talk|speak|chat)/.test(t)) return { text: `I'm ${D.name}, an automatic helper. For a person, contact the shop.`, chips: CONTACT() };
     if (/track|where.*(order|parcel|package)|(order|parcel).*(status|arrive|coming)|my order/.test(t)) { const o = orders(); return o.length ? { text: 'Here are the orders placed on this device. Open one to see its progress.', chips: o.slice(0, 4).map(x => ({ t: `${x.n}, ${x.t}`, href: x.u })) } : human("I can't see an order on this device. Open the order link from when you placed it to see its progress.") }
+    if (/return|refund|exchange/.test(t) && D.returns) return { text: 'You can read the shop\'s return policy here.', chips: [{ t: 'Return policy', href: base + '/policy/returns' }, ...CONTACT()] };
+    if (/privacy|my (data|details)/.test(t)) return { text: 'Here is how the shop uses your details.', chips: [{ t: 'Privacy policy', href: base + '/policy/privacy' }] };
     if (/return|refund|exchange|warrant|guarantee|genuine|original|authentic|fake|waterproof|water resistant|battery|repair|broken|damaged/.test(t)) return human("I don't have a confirmed answer for that, and I don't want to guess.", true);
     if (/\b(open|close|closing|closed|hours|opening|time do you)\b/.test(t)) return { text: `${D.hours.now}. ${D.hours.days ? `The shop is open ${D.hours.days}, ${D.hours.time}.` : ''} You can order here at any time.` };
     if (/deliver|shipping|ship\b|courier|transport|postage/.test(t) || D.areas.some(a => t === a.name.toLowerCase())) return ship(t);
